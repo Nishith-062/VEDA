@@ -6,7 +6,7 @@ const courseSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      unique: true,
+      index: true, // a teacher can teach several courses
     },
     college_id: {
       type: mongoose.Schema.Types.ObjectId,

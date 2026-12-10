@@ -1,25 +1,67 @@
 import mongoose from "mongoose";
 import sharp from "sharp";
 import AudioLecture from "../models/audioLecture.model.js";
-import Course from "../models/course.model.js";
-import { uploadBufferToCloudinary } from "../services/media.service.js";
+import { resolveTeacherCourse } from "../services/course.service.js";
+import {
+  SPEECH_AUDIO,
+  transcodeSpeech,
+  uploadFileToCloudinary,
+  uploadBufferToCloudinary,
+  removeFiles,
+} from "../services/media.service.js";
+
+// Keep the uploaded original next to the Opus copy, for browsers that can't play Opus.
+// Set AUDIO_KEEP_ORIGINAL=false to save Cloudinary storage once that's not needed.
+const keepOriginalAudio = () => process.env.AUDIO_KEEP_ORIGINAL !== "false";
 
 // Converts "SS", "MM:SS" or "H:MM:SS" (or a number) to seconds.
 const timeStringToSeconds = (timeStr) => {
   if (typeof timeStr === "number") return timeStr;
-  const parts = timeStr.split(":").map(Number);
+  const parts = String(timeStr).split(":").map(Number);
   if (parts.some(isNaN)) return 0; // fallback
   if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
   if (parts.length === 2) return parts[0] * 60 + parts[1];
   return parts[0];
 };
 
+// Transcodes the uploaded audio to speech-optimised Opus and uploads it.
+// If transcoding fails for any reason, the original file is used instead.
+const storeLectureAudio = async (audioFile) => {
+  const opusPath = `${audioFile.path}.speech.${SPEECH_AUDIO.extension}`;
+  let opus = null;
+  try {
+    await transcodeSpeech(audioFile.path, opusPath);
+    opus = await uploadFileToCloudinary(opusPath, "veda/audio", "video");
+  } catch (err) {
+    console.warn("Speech transcoding failed; storing the original audio instead:", err.message);
+  } finally {
+    removeFiles(opusPath);
+  }
+
+  const original =
+    !opus || keepOriginalAudio()
+      ? await uploadFileToCloudinary(audioFile.path, "veda/audio", "video")
+      : null;
+
+  const primary = opus || original;
+  return {
+    audio: primary.url,
+    audioMime: opus ? SPEECH_AUDIO.mime : audioFile.mimetype,
+    audioBytes: primary.bytes,
+    audioOriginal: opus && original ? original.url : undefined,
+    duration: primary.duration,
+  };
+};
+
 // POST /api/lectures/upload — slides (converted to WebP) + audio, synced by timestamps.
 export const uploadAudioLecture = async (req, res) => {
+  const audioFile = req.files?.audio?.[0];
+  const slideFiles = req.files?.slides || [];
+
   try {
     const { title, timestamps } = req.body;
 
-    if (!title || !req.files?.audio || !req.files?.slides || !timestamps)
+    if (!title || !audioFile || !slideFiles.length || !timestamps)
       return res.status(400).json({ message: "All fields are required" });
 
     let parsedTimestamps;
@@ -29,22 +71,18 @@ export const uploadAudioLecture = async (req, res) => {
       return res.status(400).json({ message: "Timestamps must be a JSON array" });
     }
 
-    const course = await Course.findOne({ faculty_id: req.user._id }).select("_id course_name");
-    if (!course) {
-      return res
-        .status(400)
-        .json({ message: "No course is assigned to you yet. Ask your admin to create one." });
-    }
-    const slides = [];
+    // Before any upload, so a wrong course never costs Cloudinary bandwidth
+    const { course, error } = await resolveTeacherCourse(req.user._id, req.body.course_id);
+    if (error) return res.status(error.status).json({ message: error.message });
 
-    for (let i = 0; i < req.files.slides.length; i++) {
-      const slideFile = req.files.slides[i];
+    const slides = [];
+    for (let i = 0; i < slideFiles.length; i++) {
       let webpBuffer;
       try {
-        webpBuffer = await sharp(slideFile.buffer).webp({ quality: 80 }).toBuffer();
+        webpBuffer = await sharp(slideFiles[i].path).webp({ quality: 80 }).toBuffer();
       } catch (err) {
         console.warn(`Slide ${i + 1} conversion failed, skipping.`, err.message);
-        continue; // skip this slide if conversion fails
+        continue;
       }
 
       const cloudUrl = await uploadBufferToCloudinary(webpBuffer, "veda/slides");
@@ -55,22 +93,18 @@ export const uploadAudioLecture = async (req, res) => {
       });
     }
 
-    const audioFile = req.files.audio[0];
-    const audioUrl = await uploadBufferToCloudinary(audioFile.buffer, "veda/audio", "auto");
+    const audio = await storeLectureAudio(audioFile);
+    const uploadedBytes = [audioFile, ...slideFiles].reduce((sum, f) => sum + f.size, 0);
 
-    const uploadedBytes = [audioFile, ...req.files.slides].reduce((sum, f) => sum + f.size, 0);
-
-    const lecture = new AudioLecture({
+    const lecture = await AudioLecture.create({
       title,
       faculty_id: req.user._id,
       course_id: course._id,
       course_name: course.course_name,
       originalSize: uploadedBytes / (1024 * 1024), // MB, same unit as video lectures
-      audio: audioUrl,
+      ...audio,
       slides,
     });
-
-    await lecture.save();
 
     res.status(201).json({
       message: "Lecture uploaded successfully",
@@ -79,6 +113,8 @@ export const uploadAudioLecture = async (req, res) => {
   } catch (err) {
     console.error("🔥 Cloud Upload Error:", err);
     res.status(500).json({ message: "Server error", error: err.message });
+  } finally {
+    removeFiles(audioFile?.path, ...slideFiles.map((f) => f.path));
   }
 };
 
