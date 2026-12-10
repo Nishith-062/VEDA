@@ -1,12 +1,14 @@
 import PushSubscription from "../models/pushSubscription.model.js";
 import webpush from "../config/webpush.js";
 
-// POST /api/notifications/subscribe — save or update a browser push subscription.
+// POST /api/notifications/subscribe — save or update the logged-in user's push subscription.
 export const subscribe = async (req, res) => {
   try {
-    const { userId, role, endpoint, keys } = req.body;
+    const { endpoint, keys } = req.body;
+    const userId = req.user._id;
+    const role = req.user.role;
 
-    if (!userId || !endpoint || !keys) {
+    if (!endpoint || !keys) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
