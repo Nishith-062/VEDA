@@ -139,3 +139,9 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+# User uploads, temp files and generated media (never commit)
+uploads/
+slideuploads/
+src/uploads/
+src/compressed/
+tmp/

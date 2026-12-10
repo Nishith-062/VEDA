@@ -53,23 +53,34 @@ Whether it's managing interactive live classes, sharing lecture materials, or ac
 
 ```text
 VEDA/
-├── backend/                  # Express.js Server
+├── backend/                  # Express.js server
 │   ├── src/
-│   │   ├── controllers/      # Route controllers (Admin, Teacher, Student)
+│   │   ├── server.js         # Entry point (DB connect + listen)
+│   │   ├── app.js            # Express app, middleware, /api mount
+│   │   ├── config/           # env, db, cloudinary, livekit, webpush
+│   │   ├── controllers/      # Request handlers, one per feature area
+│   │   ├── middleware/       # Auth (protectRoute) and multer uploads
 │   │   ├── models/           # Mongoose schemas
-│   │   ├── routes/           # API endpoints
-│   │   ├── middleware/       # Auth & File processing middleware
-│   │   └── lib/              # Helper utilities
+│   │   ├── routes/           # API endpoints (index.js mounts them all)
+│   │   ├── services/         # Email, JWT, media (ffmpeg + Cloudinary)
+│   │   └── scripts/seed.js   # Demo data seeder (npm run seed)
+│   ├── .env.example
 │   └── package.json
 │
-├── frontend/                 # React Frontend
+├── frontend/                 # React + Vite PWA
 │   ├── src/
-│   │   ├── api/              # Axios service calls
-│   │   ├── components/       # Reusable UI components
-│   │   ├── pages/            # Page layouts (Dashboard, Broadcasts, Live Classes)
-│   │   ├── store/            # Zustand state stores
-│   │   └── i18n.js           # Multi-language configuration
-│   ├── public/               # Static assets & PWA manifest
+│   │   ├── api/              # Axios client + one module per backend area
+│   │   ├── components/       # layout/, common/, admin/, student/, teacher/, landing/
+│   │   ├── hooks/            # Custom React hooks
+│   │   ├── i18n/             # i18next setup + locales/*.json
+│   │   ├── lib/              # IndexedDB offline storage
+│   │   ├── pages/            # auth/, admin/, teacher/, student/
+│   │   ├── pwa/              # Service worker + install/registration helpers
+│   │   ├── routes/           # AppRoutes + role-based ProtectedRoute
+│   │   ├── store/            # Zustand auth store
+│   │   └── config.js         # Backend URL (VITE_API_URL)
+│   ├── public/               # Static assets & PWA icons
+│   ├── .env.example
 │   └── package.json
 └── README.md
 ```
@@ -97,14 +108,14 @@ Follow these steps to set up the project locally.
    cd backend
    npm install
    ```
-   *Create a `.env` file in the `backend` directory based on the environmental variables required (e.g., `MONGO_URI`, `JWT_SECRET`, `CLOUDINARY_URL`, etc.).*
+   *Copy `backend/.env.example` to `backend/.env` and fill in the values.*
 
 3. **Set up the Frontend**
    ```bash
    cd ../frontend
    npm install
    ```
-   *Create a `.env` file in the `frontend` directory containing Vite prefix variables (e.g., `VITE_API_URL`, etc.).*
+   *Copy `frontend/.env.example` to `frontend/.env`. Set `VITE_API_URL=http://localhost:3000` to use your local backend.*
 
 ### Running Locally
 
@@ -122,7 +133,7 @@ cd frontend
 npm run dev
 ```
 
-Your frontend should now be running on `http://localhost:5173` and the backend on the specified Express port (usually `http://localhost:5000` or `http://localhost:8000`).
+Your frontend should now be running on `http://localhost:5173` and the backend on `http://localhost:3000` (or the `PORT` in `backend/.env`).
 
 ## 🤝 Contributing
 

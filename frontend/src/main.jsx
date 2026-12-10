@@ -3,10 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css' 
 import { BrowserRouter } from 'react-router-dom'
-import './i18n.js';
+import './i18n';
 
-import { registerServiceWorker } from './serviceWorkerRegistration.js'
-import { initPwaInstallListener } from "./pwa-beforeinstall";
+import { registerServiceWorker } from './pwa/registerServiceWorker.js'
+import { initPwaInstallListener } from "./pwa/installPrompt";
 
 
 initPwaInstallListener();

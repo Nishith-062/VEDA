@@ -42,6 +42,16 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Never send credentials to clients, whichever route serialises a user.
+userSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    delete ret.verificationToken;
+    delete ret.verificationTokenExpires;
+    return ret;
+  },
+});
+
 const User = mongoose.model("User", userSchema);
 
 export default User;

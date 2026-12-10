@@ -1,7 +1,6 @@
 import { create } from "zustand";
-import axios from "axios";
-import toast, { Toaster } from 'react-hot-toast';
-const BASE_URL = "https://veda-bj5v.onrender.com";
+import toast from "react-hot-toast";
+import * as authApi from "../api/auth.api";
 
 export const useAuthStore = create((set, get) => ({
   authUser: null,
@@ -31,9 +30,7 @@ export const useAuthStore = create((set, get) => ({
         }
       }
 
-      const res = await axios.get(`${BASE_URL}/api/user/check`, {
-        withCredentials: true,
-      });
+      const res = await authApi.checkAuth();
 
       set({ authUser: res.data.user, token: res.data.token });
       localStorage.setItem("authUser", JSON.stringify(res.data));
@@ -51,9 +48,7 @@ export const useAuthStore = create((set, get) => ({
   login: async (data) => {
     set({ isLoggingIn: true });
     try {
-      const res = await axios.post(`${BASE_URL}/api/user/login`, data, {
-        withCredentials: true,
-      });
+      const res = await authApi.login(data);
 
       // Backend should return: { user: {...}, token: "...", verified: true/false }
       const { user, token } = res.data;
@@ -73,7 +68,7 @@ export const useAuthStore = create((set, get) => ({
   signup: async (data) => {
     set({ isSigningUp: true });
     try {
-      const res = await axios.post(`${BASE_URL}/api/user/signup`, data, { withCredentials: true });
+      const res = await authApi.signup(data);
       const { user, token } = res.data;
 
       set({ authUser: user, token });
@@ -92,7 +87,7 @@ export const useAuthStore = create((set, get) => ({
   // Logout
   logout: async () => {
     try {
-      await axios.post(`${BASE_URL}/api/user/logout`, {}, { withCredentials: true });
+      await authApi.logout();
       set({ authUser: null, token: null });
       localStorage.removeItem("authUser");
     } catch (error) {

@@ -1,0 +1,87 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuthStore } from "../store/useAuthStore";
+import ProtectedRoute from "./ProtectedRoute";
+
+import LoginPage from "../pages/auth/LoginPage";
+import SignUpPage from "../pages/auth/SignUpPage";
+import VerifyEmailPage from "../pages/auth/VerifyEmailPage";
+import OfflineDownloads from "../pages/OfflineDownloads";
+
+import AdminDashboard from "../pages/admin/AdminDashboard";
+import DepartmentDetails from "../pages/admin/DepartmentDetails";
+
+import TeacherDashboard from "../pages/teacher/TeacherDashboard";
+import ManageLiveClasses from "../pages/teacher/ManageLiveClasses";
+import VideoBroadcast from "../pages/teacher/VideoBroadcast";
+import SlideSyncUpload from "../pages/teacher/SlideSyncUpload";
+import ManageAudioLive from "../pages/teacher/ManageAudioLive";
+import AudioBroadcast from "../pages/teacher/AudioBroadcast";
+
+import StudentDashboard from "../pages/student/StudentDashboard";
+import LiveClasses from "../pages/student/LiveClasses";
+import LiveClassViewer from "../pages/student/LiveClassViewer";
+import CourseLectures from "../pages/student/CourseLectures";
+import AudioLecturePlayer from "../pages/student/AudioLecturePlayer";
+import AudioClassViewer from "../pages/student/AudioClassViewer";
+
+const HOME_BY_ROLE = {
+  Teacher: "/teacher",
+  Admin: "/admin",
+  Student: "/student",
+};
+
+// [path, role, page]
+const PROTECTED_ROUTES = [
+  // Student
+  ["/student", "Student", <StudentDashboard />],
+  ["/student/live", "Student", <LiveClasses />],
+  ["/student/live-class/:id", "Student", <LiveClassViewer />],
+  ["/student/lectures/:id", "Student", <CourseLectures />],
+  ["/student/Audiolecture/:id", "Student", <AudioLecturePlayer />],
+  ["/student/audio-class/:id", "Student", <AudioClassViewer />],
+
+  // Teacher
+  ["/teacher", "Teacher", <TeacherDashboard />],
+  ["/teacher/live", "Teacher", <ManageLiveClasses />],
+  ["/teacher/class/:id/broadcast", "Teacher", <VideoBroadcast />],
+  ["/teacher/slideaudio", "Teacher", <SlideSyncUpload />],
+  ["/teacher/class/:id/Slidebroadcast", "Teacher", <AudioBroadcast />],
+  ["/teacher/slide-audiolive", "Teacher", <ManageAudioLive />],
+
+  // Admin
+  ["/admin", "Admin", <AdminDashboard />],
+  ["/admin/departments/:id", "Admin", <DepartmentDetails />],
+];
+
+export default function AppRoutes() {
+  const authUser = useAuthStore((state) => state.authUser);
+
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route
+        path="/login"
+        element={
+          authUser ? (
+            <Navigate to={HOME_BY_ROLE[authUser.role] || "/login"} replace />
+          ) : (
+            <LoginPage />
+          )
+        }
+      />
+
+      {PROTECTED_ROUTES.map(([path, role, page]) => (
+        <Route
+          key={path}
+          path={path}
+          element={<ProtectedRoute role={role}>{page}</ProtectedRoute>}
+        />
+      ))}
+
+      <Route path="/offline-downloads" element={<OfflineDownloads />} />
+      <Route path="/signup" element={<SignUpPage />} />
+      <Route path="/verify/:token" element={<VerifyEmailPage />} />
+      <Route path="*" element={<OfflineDownloads />} />
+    </Routes>
+  );
+}

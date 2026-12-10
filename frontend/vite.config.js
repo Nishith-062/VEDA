@@ -14,11 +14,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      srcDir:'src',
+      srcDir:'src/pwa',
       filename:'sw.js',
       strategies: "injectManifest",
       injectManifest:{
-        swSrc:'src/sw.js',
+        swSrc:'src/pwa/sw.js',
         swDest:'dist/sw.js'
       },
       registerType: "autoUpdate",

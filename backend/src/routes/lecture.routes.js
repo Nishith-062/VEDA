@@ -1,36 +1,24 @@
-// routes/videoRoutes.js
 import express from "express";
-import multer from "multer";
-import path from "path";
-import { fileURLToPath } from "url";
+import { uploadVideoLecture, getVideoLectures } from "../controllers/videoLecture.controller.js";
 import {
-  postLectures,
-  getLectures,
-  uploadSlide,
+  uploadAudioLecture,
   getAudioLectures,
-  getAudioLecturesById,
-} from "../controllers/lecture.controllers.js";
+  getAudioLectureById,
+} from "../controllers/audioLecture.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// For video uploads
-const storage = multer.diskStorage({
-  destination: "./uploads",
-  filename: (req, file, cb) => cb(null, Date.now() + "-" + file.originalname),
-});
-const upload = multer({ storage });
+import { requireRole } from "../middleware/role.middleware.js";
+import { videoUpload, audioLectureUpload } from "../middleware/upload.middleware.js";
 
 const router = express.Router();
+const teacher = [protectRoute, requireRole("Teacher")];
 
-// 🎬 Video lecture routes
-router.post("/lectures", protectRoute, upload.single("video"), postLectures);
-router.get("/lectures", getLectures);
+// Video lectures
+router.post("/", ...teacher, videoUpload, uploadVideoLecture);
+router.get("/", getVideoLectures);
 
-// 🎧 Audio + PDF SlideSync routes
-router.post("/lectures/upload", uploadSlide);
-router.get("/lectures/audio", getAudioLectures);
-router.get("/lectures/audio/:id", getAudioLecturesById);
+// Audio + slides lectures
+router.post("/upload", ...teacher, audioLectureUpload, uploadAudioLecture);
+router.get("/audio", getAudioLectures);
+router.get("/audio/:id", getAudioLectureById);
 
 export default router;
