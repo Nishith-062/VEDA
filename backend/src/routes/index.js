@@ -6,6 +6,7 @@ import lectureRoutes from "./lecture.routes.js";
 import liveClassRoutes from "./liveClass.routes.js";
 import audioLiveClassRoutes from "./audioLiveClass.routes.js";
 import notificationRoutes from "./notification.routes.js";
+import publicRoutes from "./public.routes.js";
 
 // Everything here is mounted under /api (see app.js).
 const router = express.Router();
@@ -17,5 +18,6 @@ router.use("/lectures", lectureRoutes);
 router.use("/live-class", liveClassRoutes);
 router.use("/Audioclass-live", audioLiveClassRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/public", publicRoutes);
 
 export default router;

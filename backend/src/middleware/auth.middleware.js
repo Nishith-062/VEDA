@@ -21,6 +21,15 @@ export const protectRoute = async (req, res, next) => {
       return res.status(404).json({ message: "User not Found" });
     }
 
+    // Tokens issued before the last password change are no longer valid
+    if (user.passwordChangedAt && decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      return res.status(401).json({ message: "Session expired - please log in again" });
+    }
+
+    if (user.approvalStatus === "pending") {
+      return res.status(403).json({ code: "PENDING_APPROVAL", message: "Your account is waiting for admin approval." });
+    }
+
     req.user = user;
     next();
   } catch (error) {

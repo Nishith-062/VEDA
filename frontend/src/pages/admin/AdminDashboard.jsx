@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from "react";
 import * as adminApi from "../../api/admin.api";
 import { useAuthStore } from "../../store/useAuthStore";
-import { GraduationCap, Users, BookOpen, Plus } from "lucide-react";
+import { GraduationCap, Users, BookOpen, Plus, UserPlus } from "lucide-react";
 import toast from "react-hot-toast";
 import StatsCard from "../../components/admin/StatsCard";
 import DepartmentCard from "../../components/admin/DepartmentCard";
 import CreateDepartmentModal from "../../components/admin/CreateDepartmentModal";
+import InviteAdminModal from "../../components/admin/InviteAdminModal";
+import PendingTeachers from "../../components/admin/PendingTeachers";
 
 const AdminDashboard = () => {
   const { token } = useAuthStore();
   const [isModalOpen, setModalOpen] = useState(false);
+  const [isInviteOpen, setInviteOpen] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -56,10 +59,7 @@ const AdminDashboard = () => {
     (a, b) => a + (b.totalFaculty || 0),
     0
   );
-  console.log(departments);
-  
   const totalDepartments = departments.length;
-  console.log("Departments:", totalStudents, totalFaculty, totalDepartments);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -78,14 +78,24 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <button
-            onClick={() => setModalOpen(true)}
-            // ✨ UPDATED CLASSNAME FOR HOVER EFFECT
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-white shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:bg-indigo-700 hover:shadow-lg"
-          >
-            <Plus className="h-4 w-4" />
-            New Department
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setInviteOpen(true)}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-indigo-200 bg-white px-4 py-2 text-indigo-700 transition-all duration-300 ease-in-out hover:-translate-y-1 hover:bg-indigo-50"
+            >
+              <UserPlus className="h-4 w-4" />
+              Invite Admin
+            </button>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-white shadow-md transition-all duration-300 ease-in-out hover:-translate-y-1 hover:bg-indigo-700 hover:shadow-lg"
+            >
+              <Plus className="h-4 w-4" />
+              New Department
+            </button>
+          </div>
+
+          <InviteAdminModal isOpen={isInviteOpen} onClose={() => setInviteOpen(false)} />
 
           <CreateDepartmentModal
             isOpen={isModalOpen}
@@ -97,6 +107,7 @@ const AdminDashboard = () => {
 
       {/* Stats Cards */}
       <main className="max-w-7xl mx-auto px-6 py-8">
+        <PendingTeachers />
         <div className="grid gap-6 md:grid-cols-3 mb-12">
           <StatsCard
             title="Total Departments"

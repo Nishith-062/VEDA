@@ -1,15 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { useAuthStore } from "../../store/useAuthStore.js";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HeroSection } from "../../components/landing/ComparisonTable.jsx";
+import ResendVerification from "../../components/auth/ResendVerification.jsx";
 
 const LoginPage = () => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [message, setMessage] = useState("");
+  const [showResend, setShowResend] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Turns a failed login into a message (and offers "resend" for unverified accounts)
+  const showLoginError = (error) => {
+    const { status, data } = error?.response || {};
+    setShowResend(data?.code === "EMAIL_NOT_VERIFIED");
+    if (data?.code === "EMAIL_NOT_VERIFIED") setMessage(t("accEmailNotVerified"));
+    else if (data?.code === "PENDING_APPROVAL") setMessage(t("accPendingApproval"));
+    else if (status === 429) setMessage(t("accTooManyRequests"));
+    else setMessage(t("loginFailed"));
+  };
 
   const { login, isLoggingIn } = useAuthStore();
   const navigate = useNavigate();
@@ -55,13 +67,13 @@ const LoginPage = () => {
       else if (user?.role === "Admin" || role === "Admin") navigate("/admin");
       else setMessage(t("unknownRole"));
     } catch (error) {
-      // console.error(error);
-      setMessage(t("loginFailed"));
+      showLoginError(error);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setShowResend(false);
     if (!isOnline) {
       setMessage(t("noInternet"));
       return;
@@ -84,8 +96,7 @@ const LoginPage = () => {
       else if (user?.role === "Admin") navigate("/admin");
       else setMessage(t("unknownRole"));
     } catch (error) {
-      // console.error(error);
-      setMessage(t("loginFailed"));
+      showLoginError(error);
     }
   };
 
@@ -107,6 +118,7 @@ const LoginPage = () => {
           {message && (
             <div className="bg-red-100 text-red-800 p-3 rounded text-center mb-4">
               {message}
+              {showResend && <ResendVerification initialEmail={formData.email} />}
             </div>
           )}
 
@@ -135,6 +147,12 @@ const LoginPage = () => {
                 required
                 disabled={!isOnline}
               />
+            </div>
+
+            <div className="text-right -mt-2">
+              <Link to="/forgot-password" className="text-sm text-indigo-600 hover:underline">
+                {t("forgotPassword")}
+              </Link>
             </div>
 
             <button

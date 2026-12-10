@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useTranslation } from "react-i18next";
+import { getColleges } from "../../api/public.api";
+
+const MIN_PASSWORD_LENGTH = 8;
 
 const SignUpPage = () => {
   const { t } = useTranslation();
@@ -10,12 +13,26 @@ const SignUpPage = () => {
     email: "",
     password: "",
     role: "Student",
+    college_id: "",
+    department_id: "",
     course_name: "",
     description: "",
   });
+  const [colleges, setColleges] = useState([]);
 
   const [message, setMessage] = useState(""); // success/error
-  const [isError, setIsError] = useState(false); 
+  const [isError, setIsError] = useState(false);
+
+  useEffect(() => {
+    getColleges()
+      .then((res) => setColleges(res.data.colleges || []))
+      .catch(() => {
+        setMessage(t("ScollegesLoadFailed"));
+        setIsError(true);
+      });
+  }, [t]);
+
+  const departments = colleges.find((c) => c._id === formData.college_id)?.departments || [];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -23,6 +40,7 @@ const SignUpPage = () => {
       ...prev,
       [name]: value,
       ...(name === "role" && value !== "Teacher" ? { course_name: "", description: "" } : {}),
+      ...(name === "college_id" ? { department_id: "" } : {}),
     }));
   };
 
@@ -31,6 +49,12 @@ const SignUpPage = () => {
     setMessage("");
     setIsError(false);
 
+    if (formData.password.length < MIN_PASSWORD_LENGTH) {
+      setMessage(t("accPasswordTooShort"));
+      setIsError(true);
+      return;
+    }
+
     if (formData.role === "Teacher" && !formData.course_name.trim()) {
       setMessage(t("SenterCourseName"));
       setIsError(true);
@@ -38,29 +62,16 @@ const SignUpPage = () => {
     }
 
     try {
-      const res = await signup(formData); // call backend
+      // The server works out the college from the department, so only the department is sent
+      const { college_id: _college, ...payload } = formData;
+      const res = await signup(payload);
 
-      if (res?.message) {
-        setMessage(res.message);
-        setIsError(false);
-      } else {
-        setMessage(t("ScheckEmailToVerify"));
-        setIsError(false);
-      }
+      setMessage(res?.pendingApproval ? t("SteacherPendingCreated") : t("ScheckEmailToVerify"));
+      setIsError(false);
     } catch (err) {
-      console.error(err);
-
-      const backendMessage = err?.response?.data?.message;
-
-      if (backendMessage?.includes("already exists") && backendMessage?.includes("not verified")) {
-        setMessage(t("SemailExistsNotVerified"));
-        setIsError(true);
-      } else {
-        setMessage(
-          backendMessage || t("SsignupFailed")
-        );
-        setIsError(true);
-      }
+      const { status, data } = err?.response || {};
+      setMessage(status === 429 ? t("accTooManyRequests") : data?.message || t("SsignupFailed"));
+      setIsError(true);
     }
   };
 
@@ -115,8 +126,10 @@ const SignUpPage = () => {
               onChange={handleChange}
               placeholder={t("SpasswordPlaceholder")}
               className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+              minLength={MIN_PASSWORD_LENGTH}
               required
             />
+            <p className="text-xs text-gray-500 mt-1">{t("accPasswordRule")}</p>
           </div>
 
           <div>
@@ -129,8 +142,43 @@ const SignUpPage = () => {
               required
             >
               <option value="Student">{t("Sstudent")}</option>
-              <option value="Admin">{t("Sadmin")}</option>
               <option value="Teacher">{t("Steacher")}</option>
+            </select>
+            {formData.role === "Teacher" && (
+              <p className="text-xs text-gray-500 mt-1">{t("SteacherApprovalNote")}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-gray-700 mb-1">{t("ScollegeLabel")}</label>
+            <select
+              name="college_id"
+              value={formData.college_id}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+              required
+            >
+              <option value="">{t("ScollegePlaceholder")}</option>
+              {colleges.map((c) => (
+                <option key={c._id} value={c._id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-gray-700 mb-1">{t("SdepartmentLabel")}</label>
+            <select
+              name="department_id"
+              value={formData.department_id}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
+              disabled={!formData.college_id}
+              required
+            >
+              <option value="">{t("SdepartmentPlaceholder")}</option>
+              {departments.map((d) => (
+                <option key={d._id} value={d._id}>{d.name}</option>
+              ))}
             </select>
           </div>
 

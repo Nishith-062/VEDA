@@ -85,6 +85,10 @@ VEDA/
 └── README.md
 ```
 
+## 🗺️ Roadmap
+
+Planned features (free AI tools, low-bandwidth improvements, account security) are designed in [docs/design.md](docs/design.md).
+
 ## 🚀 Getting Started
 
 Follow these steps to set up the project locally.
@@ -134,6 +138,29 @@ npm run dev
 ```
 
 Your frontend should now be running on `http://localhost:5173` and the backend on `http://localhost:3000` (or the `PORT` in `backend/.env`).
+
+> **Tip:** set `EMAIL_PROVIDER=console` in `backend/.env` during development. Emails are not sent; their links (verification, password reset, invites) are printed in the backend terminal instead.
+
+### Admin accounts
+
+Admins can't sign up from the website. Create the first admin of a college from the `backend` folder:
+
+```bash
+npm run create-admin -- --email head@college.edu --name "Dr. Rao" --college "My College"
+```
+
+It prints a one-time link (valid 24 hours) for the new admin to set their password. After that, admins can invite more admins from the dashboard, and approve teachers who sign up.
+
+`npm run audit-admins` lists every admin account, which helps find accounts created before public Admin signup was removed.
+
+### Tests
+
+```bash
+cd backend
+npm test
+```
+
+The backend tests start their own in-memory MongoDB, so they need no database or API keys. The first run downloads a MongoDB binary.
 
 ## 🤝 Contributing
 

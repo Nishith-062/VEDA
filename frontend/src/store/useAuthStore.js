@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import toast from "react-hot-toast";
 import * as authApi from "../api/auth.api";
 
 export const useAuthStore = create((set, get) => ({
@@ -7,7 +6,9 @@ export const useAuthStore = create((set, get) => ({
   isSigningUp: false,
   isLoggingIn: false,
   isUpdatingProfile: false,
-  isCheckingAuth: false,
+  // true until the first checkAuth() finishes, so pages don't render (and redirect or fire
+  // one-time requests like email verification) before we know who is logged in
+  isCheckingAuth: true,
   onlineUsers: [],
   token: null,
 
@@ -68,19 +69,25 @@ export const useAuthStore = create((set, get) => ({
   signup: async (data) => {
     set({ isSigningUp: true });
     try {
+      // No session yet: the user must verify their email (and teachers need approval) first
       const res = await authApi.signup(data);
-      const { user, token } = res.data;
-
-      set({ authUser: user, token });
-      localStorage.setItem("authUser", JSON.stringify(res.data));
-
       return res.data;
     } catch (error) {
-      toast.error("Account creation failed or email already exists.");
       console.error("Signup error:", error);
       throw error;
     } finally {
       set({ isSigningUp: false });
+    }
+  },
+
+  // Replace the session token (after a password change the old one stops working)
+  setToken: (token) => {
+    set({ token });
+    try {
+      const cached = JSON.parse(localStorage.getItem("authUser") || "null");
+      if (cached) localStorage.setItem("authUser", JSON.stringify({ ...cached, token }));
+    } catch {
+      // ignore unreadable cache
     }
   },
 
