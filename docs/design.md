@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 1 implemented (branch `feature/phase1-accounts`); Phases 2–4 not started |
+| **Status** | Phase 1 implemented (`feature/phase1-accounts`); Phase 2 implemented (`feature/phase2-platform`); Phases 3–4 not started |
 | **Date** | 2026-12-10 |
 | **Scope** | F1, F2, C1, C2, L1, A1, A2, A3, A4 (backlog listed in §11) |
 | **Hard constraints** | ₹0 running cost · works on 2G · offline-first |
@@ -365,6 +365,7 @@ passwordChangedAt: Date,
   - `POST /api/live-class`, `POST /api/Audioclass-live`.
   Each controller checks `Course.exists({ _id: course_id, faculty_id: req.user._id })` → otherwise `403`.
 - **Compatibility:** if `course_id` is missing and the teacher has exactly one course, use it (old clients keep working). With several courses → `400 "Choose a course"`.
+- **Also fixed in Phase 2:** the admin "Add course" dialog never sent a teacher, so course creation always failed; it now has a teacher picker. Department names are unique per college instead of globally (same `npm run migrate`).
 - Admin "create course" already takes `faculty_id` — no change beyond college scoping (F1).
 
 **UI:** Course dropdown on all four teacher forms, pre-selected when the teacher has one course. Teacher dashboard lists their courses.
@@ -404,6 +405,13 @@ audioMime: String,      // "audio/webm; codecs=opus"
 audioOriginal: String,  // fallback / pre-migration URL
 audioBytes: Number,
 ```
+
+**Implementation notes (Phase 2)**
+- ffmpeg comes from the `ffmpeg-static` package, so hosts without a system ffmpeg work; `FFMPEG_PATH` overrides it. Encoder settings: `-ac 1 -c:a libopus -b:a 24k -application voip -vbr constrained`.
+- Measured: a 2-minute speech-band test signal averages ≈ 22 kbps (≈ 10 MB per hour).
+- Open question 3 (iOS) is still open, so the original upload is kept as `audioOriginal` by default; set `AUDIO_KEEP_ORIGINAL=false` to stop storing it.
+- If transcoding fails, the original file is stored as the lecture audio, so uploads never fail because of it.
+- Video duration now comes from Cloudinary's upload response instead of `ffprobe` (not bundled).
 
 **Acceptance criteria**
 - A new 60-minute upload is ≤ 12 MB.

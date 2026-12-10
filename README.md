@@ -153,6 +153,15 @@ It prints a one-time link (valid 24 hours) for the new admin to set their passwo
 
 `npm run audit-admins` lists every admin account, which helps find accounts created before public Admin signup was removed.
 
+### Database migrations
+
+After deploying a new version, run any pending index migrations once (safe to repeat):
+
+```bash
+cd backend
+npm run migrate
+```
+
 ### Tests
 
 ```bash
