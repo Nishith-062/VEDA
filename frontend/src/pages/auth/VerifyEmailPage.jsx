@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { verifyEmail as verifyEmailRequest } from "../../api/auth.api";
+import ResendVerification from "../../components/auth/ResendVerification";
 // Updated to use simple, clean icons suitable for a professional look
 import { Check, X, Loader2, Shield, Mail } from "lucide-react"; 
 
@@ -39,15 +41,16 @@ const PrimaryButton = ({ onClick, children }) => (
 const VerifyEmailPage = () => {
   const { token } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [status, setStatus] = useState("loading");
   const [message, setMessage] = useState("");
+  const [errorCode, setErrorCode] = useState(null);
+  const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
     const verifyEmail = async () => {
       try {
         const res = await verifyEmailRequest(token);
-        console.log(res.data);
-
         const msg = res.data?.message?.toLowerCase() || "";
 
         if (msg.includes("already verified")) {
@@ -56,20 +59,27 @@ const VerifyEmailPage = () => {
         } else {
           setStatus("success");
           setMessage(res.data.message || "Email verified successfully!");
-          setTimeout(() => navigate("/"), 3000); 
+          setPendingApproval(!!res.data.pendingApproval);
+          // Pending teachers can't log in yet, so leave them on this page to read the note
+          if (!res.data.pendingApproval) setTimeout(() => navigate("/login"), 3000);
         }
       } catch (err) {
-        console.error(err.response?.data || err.message);
         setStatus("error");
-        setMessage(
-          err.response?.data?.message ||
-          "Invalid or expired verification link. Please check your email or request a new link."
-        );
+        setErrorCode(err.response?.data?.code || null);
+        setMessage(err.response?.data?.message || "");
       }
     };
 
     verifyEmail();
   }, [token, navigate]);
+
+  const canResend = errorCode === "TOKEN_EXPIRED" || errorCode === "TOKEN_INVALID";
+  const errorMessage =
+    errorCode === "TOKEN_EXPIRED"
+      ? t("accLinkExpired")
+      : errorCode === "TOKEN_INVALID"
+        ? t("accLinkInvalid")
+        : message || t("accGenericError");
 
   let content;
 
@@ -92,10 +102,14 @@ const VerifyEmailPage = () => {
           icon={Check}
           iconColor="text-green-600"
           title="Verification Successful"
-          message="Your email has been successfully verified. You are now being redirected to your dashboard."
+          message={
+            pendingApproval
+              ? t("accVerifyPendingApproval")
+              : "Your email has been successfully verified. You are now being redirected to the login page."
+          }
           actionButton={
-            <PrimaryButton onClick={() => navigate("/")}>
-              Continue to Dashboard
+            <PrimaryButton onClick={() => navigate("/login")}>
+              Go to Login
             </PrimaryButton>
           }
         />
@@ -124,11 +138,16 @@ const VerifyEmailPage = () => {
           icon={X}
           iconColor="text-red-600"
           title="Verification Failed"
-          message={message}
+          message={errorMessage}
           actionButton={
-            <PrimaryButton onClick={() => navigate("/login")}>
-              Go to Login
-            </PrimaryButton>
+            <>
+              {canResend && <ResendVerification />}
+              <div className="mt-6">
+                <PrimaryButton onClick={() => navigate("/login")}>
+                  Go to Login
+                </PrimaryButton>
+              </div>
+            </>
           }
         />
       );
@@ -139,7 +158,7 @@ const VerifyEmailPage = () => {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen **bg-gray-50** p-4">
+    <div className="flex items-center justify-center min-h-screen bg-gray-50 p-4">
       {content}
     </div>
   );

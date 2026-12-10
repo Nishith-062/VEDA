@@ -5,6 +5,9 @@ import ProtectedRoute from "./ProtectedRoute";
 import LoginPage from "../pages/auth/LoginPage";
 import SignUpPage from "../pages/auth/SignUpPage";
 import VerifyEmailPage from "../pages/auth/VerifyEmailPage";
+import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
+import ChangePasswordPage from "../pages/account/ChangePasswordPage";
 import OfflineDownloads from "../pages/OfflineDownloads";
 
 import AdminDashboard from "../pages/admin/AdminDashboard";
@@ -51,6 +54,9 @@ const PROTECTED_ROUTES = [
   // Admin
   ["/admin", "Admin", <AdminDashboard />],
   ["/admin/departments/:id", "Admin", <DepartmentDetails />],
+
+  // Any logged-in user
+  ["/account/password", ["Student", "Teacher", "Admin"], <ChangePasswordPage />],
 ];
 
 export default function AppRoutes() {
@@ -81,6 +87,8 @@ export default function AppRoutes() {
       <Route path="/offline-downloads" element={<OfflineDownloads />} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/verify/:token" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       <Route path="*" element={<OfflineDownloads />} />
     </Routes>
   );
