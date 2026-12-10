@@ -1,6 +1,4 @@
 import mongoose from "mongoose";
-import User from "./user.model.js";
-import { type } from "os";
 const lectureSchema = new mongoose.Schema(
   {
     title: {

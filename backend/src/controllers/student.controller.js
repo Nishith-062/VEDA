@@ -1,6 +1,6 @@
 import Course from "../models/course.model.js";
-import Lecture from "../models/lecture.model.js";
-import LectureSlideSyncModel from "../models/LectureSlideSyncModel.js";
+import Lecture from "../models/videoLecture.model.js";
+import AudioLecture from "../models/audioLecture.model.js";
 import User from "../models/user.model.js";
 
 // ✅ Get all courses in student's department
@@ -56,7 +56,7 @@ export const getAudioCourses = async (req, res) => {
         const { courseId } = req.params;
         
 
-    const lectures = await LectureSlideSyncModel.find({ course_id: courseId })
+    const lectures = await AudioLecture.find({ course_id: courseId })
       .populate("faculty_id", "fullName email")
       .select("title url duration createdAt");
 

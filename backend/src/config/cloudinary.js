@@ -1,6 +1,5 @@
-import { v2 as cloudinary } from 'cloudinary';
-import dotenv from 'dotenv';
-dotenv.config();
+import { v2 as cloudinary } from "cloudinary";
+import "./env.js";
 
 cloudinary.config({
   cloud_name: process.env.cloud_name,

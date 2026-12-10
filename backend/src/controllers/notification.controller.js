@@ -1,12 +1,8 @@
-import express from "express";
-import Notifications from "../models/notifications.model.js";
-import { protectRoute } from "../middleware/auth.middleware.js";
-import webpush from "../lib/webpush.js";
+import PushSubscription from "../models/pushSubscription.model.js";
+import webpush from "../config/webpush.js";
 
-const router = express.Router();
-
-// Subscribe to notifications
-router.post("/subscribe", async (req, res) => {
+// POST /api/notifications/subscribe — save or update a browser push subscription.
+export const subscribe = async (req, res) => {
   try {
     const { userId, role, endpoint, keys } = req.body;
 
@@ -14,11 +10,10 @@ router.post("/subscribe", async (req, res) => {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Check if this exact endpoint already exists
-    const existing = await Notifications.findOne({ endpoint });
+    // One subscription per device endpoint: update it if it already exists
+    const existing = await PushSubscription.findOne({ endpoint });
 
     if (existing) {
-      // Update userId and keys in case they changed
       existing.userId = userId;
       existing.role = role;
       existing.keys = keys;
@@ -26,15 +21,13 @@ router.post("/subscribe", async (req, res) => {
       return res.status(200).json({ message: "Subscription updated successfully" });
     }
 
-    // Otherwise, create a new subscription
-    const subscription = new Notifications({ userId, role, endpoint, keys });
+    const subscription = new PushSubscription({ userId, role, endpoint, keys });
     await subscription.save();
 
     return res.status(200).json({ message: "Subscribed successfully" });
   } catch (error) {
     console.error("❌ Subscribe error:", error);
 
-    // Handle duplicate key error just in case
     if (error.code === 11000) {
       return res.status(409).json({ message: "Subscription already exists" });
     }
@@ -44,13 +37,12 @@ router.post("/subscribe", async (req, res) => {
       error: error.message,
     });
   }
-});
+};
 
-
-// Send notification to all subscribers
-router.post("/notify", protectRoute, async (req, res) => {
+// POST /api/notifications/notify — push "live class started" to every subscriber.
+export const notifyAll = async (req, res) => {
   try {
-    const subscriptions = await Notifications.find();
+    const subscriptions = await PushSubscription.find();
     const payload = JSON.stringify({
       title: "Live Class Started 🎥",
       body: `Your teacher ${req.user.fullName} has started a live class`,
@@ -59,17 +51,14 @@ router.post("/notify", protectRoute, async (req, res) => {
     await Promise.all(
       subscriptions.map(async (sub) => {
         try {
-          await webpush.sendNotification(
-            { endpoint: sub.endpoint, keys: sub.keys },
-            payload
-          );
+          await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
           console.log("✅ Push sent to:", sub.endpoint);
         } catch (err) {
           console.error("❌ Push failed:", err);
 
           // Remove dead subscriptions (410 Gone or 404 Not Found)
           if (err.statusCode === 410 || err.statusCode === 404) {
-            await Notifications.deleteOne({ _id: sub._id });
+            await PushSubscription.deleteOne({ _id: sub._id });
           }
         }
       })
@@ -80,6 +69,4 @@ router.post("/notify", protectRoute, async (req, res) => {
     console.error("❌ Notify route error:", err);
     res.status(500).json({ error: err.message });
   }
-});
-
-export default router;
+};

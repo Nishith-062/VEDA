@@ -8,12 +8,12 @@ import {
   createCourse,
   deleteStudent,
   deleteTeacher,
-} from "../controllers/admin.controllers.js";
+} from "../controllers/admin.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
-// Department
+// Departments
 router.get("/departments", protectRoute, getDepartments);
 router.get("/departments/:id", protectRoute, getDepartmentDetails);
 router.post("/departments", protectRoute, createDepartment);

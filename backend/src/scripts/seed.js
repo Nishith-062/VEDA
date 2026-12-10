@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
-import User from "./models/user.model.js";
-import College from "./models/college.model.js";
-import Department from "./models/department.model.js";
-import Course from "./models/course.model.js";
-import Lecture from "./models/lecture.model.js";
-import SlideAudioLecture from "./models/LectureSlideSyncModel.js"; // change name if different
-import LiveClass from "./models/liveClass.model.js";
-import Notifications from "./models/notifications.model.js";
+import User from "../models/user.model.js";
+import College from "../models/college.model.js";
+import Department from "../models/department.model.js";
+import Course from "../models/course.model.js";
+import Lecture from "../models/videoLecture.model.js";
+import SlideAudioLecture from "../models/audioLecture.model.js";
+import LiveClass from "../models/liveClass.model.js";
+import Notifications from "../models/pushSubscription.model.js";
 
 dotenv.config();
 

@@ -1,0 +1,188 @@
+import fs from "fs";
+import path from "path";
+import AudioLiveClass from "../models/audioLiveClass.model.js";
+import Course from "../models/course.model.js";
+import cloudinary from "../config/cloudinary.js";
+import { wsUrl, createRoom, deleteRoom, createAccessToken } from "../config/livekit.js";
+
+const MAX_PAGES = 10;
+
+// Teacher: schedule an audio + slides live class from an uploaded PDF.
+export const scheduleAudioLiveClass = async (req, res) => {
+  try {
+    const { title, starttime } = req.body;
+    const pdfFile = req.file;
+    const faculty_id = req.user._id;
+
+    if (!pdfFile) {
+      return res.status(400).json({ error: "PDF file is required" });
+    }
+
+    const pdfPath = path.resolve(pdfFile.path);
+
+    // Upload the PDF to Cloudinary as an image resource so pages can be rendered as PNGs
+    const pdfUpload = await cloudinary.uploader.upload(pdfPath, {
+      folder: "audio_slide_class",
+      resource_type: "image",
+    });
+
+    if (!pdfUpload?.public_id) {
+      return res.status(500).json({ error: "Failed to upload PDF" });
+    }
+
+    // One image URL per page (first MAX_PAGES pages)
+    const slideUrls = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      slideUrls.push(
+        cloudinary.url(pdfUpload.public_id, {
+          resource_type: "image",
+          format: "png",
+          page,
+          transformation: [{ width: 1024, crop: "scale" }],
+        })
+      );
+    }
+
+    fs.unlinkSync(pdfPath);
+
+    if (!slideUrls.length) {
+      return res.status(400).json({ error: "No slides generated" });
+    }
+
+    let course = await Course.findOne({ faculty_id }).select("_id");
+    if (!course) {
+      course = await Course.create({
+        faculty_id,
+        course_name: "Default Course",
+      });
+    }
+
+    const newClass = await AudioLiveClass.create({
+      faculty_id,
+      course_id: course._id,
+      title,
+      startTime: starttime,
+      streamId: "stream_" + Date.now(),
+      slides: slideUrls,
+      status: "scheduled",
+    });
+
+    return res.status(201).json({
+      success: true,
+      class: newClass,
+    });
+  } catch (err) {
+    console.error("Error in scheduleAudioLiveClass:", err);
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+};
+
+// Teacher: their scheduled and live audio classes.
+export const getTeacherAudioClasses = async (req, res) => {
+  try {
+    const classes = await AudioLiveClass.find({
+      faculty_id: req.user._id,
+      status: { $in: ["scheduled", "live"] },
+    });
+    res.json({ success: true, classes });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Student: all audio live classes.
+export const getAudioLiveClasses = async (req, res) => {
+  try {
+    const classes = await AudioLiveClass.find({}).populate("faculty_id", "fullName email");
+    res.json({ success: true, classes });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Teacher: start an audio class and get a publisher token.
+export const startAudioClass = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const liveClass = await AudioLiveClass.findById(id);
+    if (!liveClass) return res.status(404).send({ message: "class Not found" });
+
+    liveClass.status = "live";
+    await liveClass.save();
+
+    createRoom(liveClass.streamId);
+
+    const token = await createAccessToken(req.user.fullName.toString(), {
+      room: liveClass.streamId,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+    });
+
+    return res.json({
+      success: true,
+      token,
+      wsUrl,
+      roomName: liveClass.streamId,
+      class: liveClass,
+    });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+};
+
+// Teacher: end an audio class and close its room.
+export const endAudioClass = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const liveClass = await AudioLiveClass.findById(id);
+
+    if (!liveClass) return res.status(404).json({ message: "Class not found" });
+
+    liveClass.status = "ended";
+    liveClass.endTime = new Date();
+    await liveClass.save();
+
+    deleteRoom(liveClass.streamId);
+
+    res.json({ success: true, class: liveClass });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Student: join a live audio class with a listen-only token.
+export const joinAudioClass = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const liveClass = await AudioLiveClass.findById(id);
+
+    if (!liveClass) return res.status(404).json({ message: "Class not found" });
+    if (liveClass.status !== "live") {
+      return res.status(400).json({ message: "Class is not live yet" });
+    }
+
+    const token = await createAccessToken(req.user.fullName.toString(), {
+      room: liveClass.streamId,
+      roomJoin: true,
+      canPublish: false,
+      canSubscribe: true,
+    });
+
+    return res.json({
+      success: true,
+      token,
+      wsUrl,
+      roomName: liveClass.streamId,
+      class: liveClass,
+    });
+  } catch (e) {
+    console.error("Error joining class:", e);
+    res.status(500).json({ success: false, message: e.message });
+  }
+};

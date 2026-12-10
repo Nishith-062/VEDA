@@ -1,10 +1,9 @@
-import { generateToken } from "../lib/utils.js";
+import { generateToken } from "../services/token.service.js";
 import User from "../models/user.model.js";
 import Course from "../models/course.model.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { sendVerificationEmail } from "../lib/sendEmail.js";
-import { log } from "console";
+import { sendVerificationEmail } from "../services/email.service.js";
 
 export const signup = async (req, res) => {
   const {

@@ -1,6 +1,5 @@
-import dotenv from "dotenv";
 import webpush from "web-push";
-dotenv.config();
+import "./env.js";
 
 console.log(process.env.VAPID_PRIVATE_KEY);
 
@@ -10,4 +9,4 @@ webpush.setVapidDetails(
   process.env.VAPID_PRIVATE_KEY
 );
 
-export default webpush
+export default webpush;
