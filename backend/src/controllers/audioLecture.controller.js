@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import sharp from "sharp";
 import AudioLecture from "../models/audioLecture.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
+import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
+import { withTranscriptStatus } from "../services/transcript.service.js";
 import {
   SPEECH_AUDIO,
   transcodeSpeech,
@@ -106,6 +108,10 @@ export const uploadAudioLecture = async (req, res) => {
       slides,
     });
 
+    // Transcribed later by the AI worker
+    const language = LANGUAGES.includes(req.body.language) ? req.body.language : "auto";
+    await enqueueQuietly("transcribe", "audio", lecture._id, { language });
+
     res.status(201).json({
       message: "Lecture uploaded successfully",
       data: lecture,
@@ -136,10 +142,11 @@ export const getAudioLectureById = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id))
       return res.status(400).json({ message: "Invalid lecture ID" });
 
-    const lecture = await AudioLecture.findById(id);
+    const lecture = await AudioLecture.findById(id).lean();
     if (!lecture) return res.status(404).json({ message: "Lecture not found" });
 
-    res.status(200).json({ message: "Successfully fetched lecture by ID", data: lecture });
+    const [withStatus] = await withTranscriptStatus("audio", [lecture]);
+    res.status(200).json({ message: "Successfully fetched lecture by ID", data: withStatus });
   } catch (err) {
     console.error("🔥 Fetch by ID Error:", err);
     res.status(500).json({ message: "Server error", error: err.message });

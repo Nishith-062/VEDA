@@ -2,6 +2,7 @@ import path from "path";
 import fs from "fs";
 import Lecture from "../models/videoLecture.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
+import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
 import { compressVideo, uploadFileToCloudinary, removeFiles } from "../services/media.service.js";
 import { UPLOAD_DIR } from "../middleware/upload.middleware.js";
 
@@ -31,7 +32,7 @@ export const uploadVideoLecture = async (req, res) => {
     const compressedSize = fs.statSync(outputPath).size;
     const uploaded = await uploadFileToCloudinary(outputPath, "veda/video", "video");
 
-    await Lecture.create({
+    const lecture = await Lecture.create({
       faculty_id: req.user._id,
       title: req.body.title,
       originalSize: req.file.size / (1024 * 1024),
@@ -41,6 +42,10 @@ export const uploadVideoLecture = async (req, res) => {
       course_name: course.course_name,
       duration: uploaded.duration,
     });
+
+    // Transcribed later by the AI worker
+    const language = LANGUAGES.includes(req.body.language) ? req.body.language : "auto";
+    await enqueueQuietly("transcribe", "video", lecture._id, { language });
 
     res.status(200).json({ success: true, url: uploaded.url });
   } catch (err) {
