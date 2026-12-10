@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft — for review |
+| **Status** | Phase 1 implemented (branch `feature/phase1-accounts`); Phases 2–4 not started |
 | **Date** | 2026-12-10 |
 | **Scope** | F1, F2, C1, C2, L1, A1, A2, A3, A4 (backlog listed in §11) |
 | **Hard constraints** | ₹0 running cost · works on 2G · offline-first |
@@ -639,8 +639,8 @@ Each phase ships on its own branch and is usable on its own.
 | Render free instance sleeps | First request after idle is slow; worker polls may wake it | Worker backs off to 5-minute polls when idle and runs only part of the day |
 
 ### Open questions
-1. **Teacher approval:** should teacher self-signup require admin approval (recommended), or should teachers only be created by admins?
-2. **Student self-signup:** keep it (fixed by F1), or should only admins create students?
+1. ~~**Teacher approval**~~ — **Decided:** teacher self-signup requires approval by an admin of the same college (implemented in Phase 1).
+2. ~~**Student self-signup**~~ — **Decided:** kept; students pick their college and department at signup (implemented in Phase 1).
 3. **iOS:** do we have iOS users? Decides whether L1 keeps the original audio or generates an AAC fallback.
 4. **Notes visibility:** publish AI notes automatically with a label (proposed), or require teacher approval like quizzes?
 5. **Who runs the worker,** on which machine, and roughly how many hours a day?
