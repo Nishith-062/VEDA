@@ -9,7 +9,8 @@
     "create-admin": "node src/scripts/createAdmin.js",
     "audit-admins": "node src/scripts/auditAdmins.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
-    "migrate": "node src/scripts/migrate.js"
+    "migrate": "node src/scripts/migrate.js",
+    "ai:backfill": "node src/scripts/aiBackfill.js"
   },
   "type": "module",
   "keywords": [],

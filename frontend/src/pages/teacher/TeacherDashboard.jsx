@@ -7,6 +7,8 @@ import { uploadVideoLecture } from "../../api/lecture.api";
 import toast from "react-hot-toast";
 import useCoursePicker from "../../hooks/useCoursePicker";
 import CourseSelect from "../../components/teacher/CourseSelect";
+import LectureLanguageSelect from "../../components/teacher/LectureLanguageSelect";
+import LectureAiStatus from "../../components/teacher/LectureAiStatus";
 
 export default function TeacherDashboard() {
   const { t } = useTranslation();
@@ -17,6 +19,7 @@ export default function TeacherDashboard() {
   const [uploading, setUploading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const coursePicker = useCoursePicker();
+  const [language, setLanguage] = useState("auto");
 
   const handleFileChange = (e) => setVideoFile(e.target.files[0]);
 
@@ -37,6 +40,7 @@ export default function TeacherDashboard() {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("course_id", coursePicker.courseId);
+    formData.append("language", language);
     formData.append("video", videoFile);
 
     try {
@@ -86,6 +90,7 @@ export default function TeacherDashboard() {
       </div>
       {/* Content */}
       <div className="max-w-6xl mx-auto px-6 py-12 space-y-12">
+        <LectureAiStatus />
         <div className="bg-white border rounded-2xl shadow-lg p-8 flex flex-col items-center text-center hover:shadow-xl transition">
           <div className="bg-blue-100 p-6 rounded-full mb-4">
             <Video className="w-10 h-10 text-blue-600" />
@@ -205,6 +210,7 @@ export default function TeacherDashboard() {
 
               <form onSubmit={handleSubmit} className="mt-6 space-y-6">
                 <CourseSelect picker={coursePicker} />
+                <LectureLanguageSelect value={language} onChange={setLanguage} />
                 <div>
                   <label className="block mb-2 text-gray-700 font-medium">
                     {t("lectureTitle")}

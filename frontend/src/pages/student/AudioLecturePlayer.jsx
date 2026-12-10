@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { BACKEND_URL as backendUrl } from "../../config";
-import { getAudioLecture } from "../../api/lecture.api";
+import { getAudioLecture, getTranscript } from "../../api/lecture.api";
 import { pickAudioUrl } from "../../lib/audio";
-import { getLectureById } from "../../lib/videoDB";
+import { getLectureById, getStoredTranscript } from "../../lib/videoDB";
+import TranscriptPanel from "../../components/student/TranscriptPanel";
 import {
   ChevronLeft,
   Loader2,
@@ -33,7 +35,14 @@ const makeBlobUrl = (data, type) => {
 export default function AudioLecturePlayer({ lecture: propLecture }) {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const [lecture, setLecture] = useState(propLecture || null);
+  const [transcript, setTranscript] = useState(null); // { segments } when available
+  const [transcriptStatus, setTranscriptStatus] = useState("none");
+  const [currentTime, setCurrentTime] = useState(0);
+  // ?t=<seconds> (from offline search results): jump there once the audio is ready
+  const pendingSeekRef = useRef(Number(searchParams.get("t")) || 0);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -60,6 +69,11 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
             }));
 
             setLecture({ ...localLecture, audio: audioUrl, slides: slidesWithUrls });
+            const stored = await getStoredTranscript("audio", id).catch(() => null);
+            if (stored?.segments?.length) {
+              setTranscript(stored);
+              setTranscriptStatus("ready");
+            }
             setLoading(false);
             return;
           }
@@ -82,6 +96,14 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                   : `${backendUrl}${s.slideUrl}`,
               })),
             });
+
+            const status = fetchedLecture.transcript?.status || "none";
+            setTranscriptStatus(status);
+            if (status === "ready") {
+              getTranscript("audio", id, fetchedLecture.transcript.version)
+                .then((res) => setTranscript(res.data))
+                .catch((e) => console.error("Transcript not loaded:", e));
+            }
           }
         } catch (err) {
           console.error("❌ Error fetching lecture:", err);
@@ -113,10 +135,25 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
+  const seekTo = (seconds) => {
+    if (!audioRef.current) return;
+    audioRef.current.currentTime = seconds;
+    audioRef.current.play().catch(() => {}); // browsers may block autoplay; position is still set
+  };
+
+  const handleLoadedMetadata = () => {
+    if (pendingSeekRef.current > 0 && audioRef.current) {
+      audioRef.current.currentTime = pendingSeekRef.current;
+      pendingSeekRef.current = 0;
+    }
+  };
+
   // --- Audio time to slide sync ---
   const handleTimeUpdate = () => {
-    if (!audioRef.current || slides.length === 0) return;
+    if (!audioRef.current) return;
     const currentTime = audioRef.current.currentTime;
+    setCurrentTime(currentTime);
+    if (slides.length === 0) return;
 
     let newIndex = currentSlideIndex;
     for (let i = 0; i < slides.length; i++) {
@@ -255,6 +292,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                   src={lecture.audio}
                   className="w-full mt-4 rounded-lg"
                   onTimeUpdate={handleTimeUpdate}
+                  onLoadedMetadata={handleLoadedMetadata}
                 />
               ) : (
                 <p className="text-gray-500 text-center py-4">
@@ -273,6 +311,14 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                 </p>
               </div>
             </div>
+
+            {transcript?.segments?.length > 0 ? (
+              <TranscriptPanel segments={transcript.segments} currentTime={currentTime} onSeek={seekTo} />
+            ) : (
+              transcriptStatus === "processing" && (
+                <p className="text-sm text-gray-500 px-2">{t("transcriptProcessing")}</p>
+              )
+            )}
           </div>
         )}
       </div>

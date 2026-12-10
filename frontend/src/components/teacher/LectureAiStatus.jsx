@@ -1,0 +1,72 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import toast from "react-hot-toast";
+import { Sparkles } from "lucide-react";
+import { getMyLectures } from "../../api/teacher.api";
+import { retryAi } from "../../api/lecture.api";
+
+const BADGE = {
+  ready: "bg-green-100 text-green-700",
+  processing: "bg-blue-100 text-blue-700",
+  failed: "bg-red-100 text-red-700",
+  none: "bg-gray-100 text-gray-600",
+};
+
+// Teacher dashboard: transcript status of recent lectures, with Retry.
+export default function LectureAiStatus() {
+  const { t } = useTranslation();
+  const [lectures, setLectures] = useState(null);
+
+  const load = () =>
+    getMyLectures()
+      .then((res) => setLectures(res.data.lectures || []))
+      .catch(() => setLectures([]));
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const retry = async (lecture) => {
+    try {
+      await retryAi(lecture.lectureType, lecture._id);
+      toast.success(t("aiQueuedAgain"));
+      load();
+    } catch {
+      toast.error(t("accGenericError"));
+    }
+  };
+
+  if (!lectures?.length) return null;
+
+  return (
+    <section className="bg-white border rounded-2xl shadow-sm p-6">
+      <h2 className="text-xl font-semibold text-gray-800 flex items-center gap-2 mb-1">
+        <Sparkles className="w-5 h-5 text-indigo-600" />
+        {t("aiProcessing")}
+      </h2>
+      <p className="text-sm text-gray-500 mb-4">{t("aiProcessingHelp")}</p>
+      <ul className="divide-y">
+        {lectures.slice(0, 10).map((l) => (
+          <li key={`${l.lectureType}-${l._id}`} className="py-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-medium text-gray-800">{l.title}</p>
+              <p className="text-xs text-gray-500">
+                {l.course_name} · {l.lectureType === "audio" ? t("audioLecture") : t("videoLecture")}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-xs px-2 py-1 rounded-full ${BADGE[l.transcript?.status || "none"]}`}>
+                {t(`transcriptStatus_${l.transcript?.status || "none"}`)}
+              </span>
+              {["failed", "none"].includes(l.transcript?.status) && (
+                <button onClick={() => retry(l)} className="text-xs text-indigo-700 border border-indigo-200 rounded px-2 py-1 hover:bg-indigo-50">
+                  {l.transcript?.status === "failed" ? t("retry") : t("aiTranscribe")}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

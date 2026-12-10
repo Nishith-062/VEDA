@@ -14,6 +14,7 @@ const defaults = {
   LOGIN_RATE_LIMIT: "10000",
   EMAIL_RATE_LIMIT: "10000",
   RESET_RATE_LIMIT: "10000",
+  WORKER_TOKEN: "test-worker-token",
   VAPID_SUBJECT: "mailto:test@example.com",
   VAPID_PUBLIC_KEY: vapid.publicKey,
   VAPID_PRIVATE_KEY: vapid.privateKey,

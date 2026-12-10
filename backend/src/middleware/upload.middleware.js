@@ -33,6 +33,14 @@ export const pdfUpload = withErrors(
   multer({ storage: diskStorage, limits: { fileSize: 50 * MB } }).single("pdf")
 );
 
+// AI worker results: "result" (JSON file, e.g. a transcript) + optional "file" (e.g. transcoded audio).
+export const workerResultUpload = withErrors(
+  multer({ storage: diskStorage, limits: { fileSize: 200 * MB } }).fields([
+    { name: "result", maxCount: 1 },
+    { name: "file", maxCount: 1 },
+  ])
+);
+
 // Recorded audio lecture: one audio file + up to 50 slide images, on disk.
 // (Kept off the heap: an hour of uploaded audio can be 50-100 MB.)
 export const audioLectureUpload = withErrors(

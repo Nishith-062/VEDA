@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 1 implemented (`feature/phase1-accounts`); Phase 2 implemented (`feature/phase2-platform`); Phases 3–4 not started |
+| **Status** | Phase 1 implemented (`feature/phase1-accounts`); Phase 2 implemented (`feature/phase2-platform`); Phase 3 implemented (`feature/ai-transcripts-offline-search`) except the real-lecture benchmark; Phase 4 not started |
 | **Date** | 2026-12-10 |
 | **Scope** | F1, F2, C1, C2, L1, A1, A2, A3, A4 (backlog listed in §11) |
 | **Hard constraints** | ₹0 running cost · works on 2G · offline-first |
@@ -456,6 +456,13 @@ audioBytes: Number,
   - Download for offline includes the transcript (stored in IndexedDB `transcripts`).
   - Teacher's lecture list: transcript status with **Retry** on failure.
 - **Hinglish** (mixed Hindi/English speech) is common; Whisper handles it imperfectly. Transcripts are labelled "Auto-generated — may contain mistakes".
+
+**Implementation notes (Phase 3)**
+- Transcripts are produced for **both** audio and video lectures. The transcript panel and offline search are built for audio lectures; video transcripts are downloaded with the video and found by offline search (tapping a result seeks the video in the Offline Library). Video **captions** (`<track>`) wait until there is an online video player; the WebVTT endpoint (`?format=vtt`) is ready for it.
+- Results are uploaded by the worker as multipart (`result.json` + optional file), so large transcripts aren't limited by the JSON body size.
+- Teachers choose the spoken language on both upload forms; their dashboard lists transcript status with **Retry** / **Make transcript** (the latter for lectures uploaded before Phase 3).
+- `npm run ai:backfill` queues Opus conversion and transcripts for older lectures.
+- First measurement: see [benchmarks.md](benchmarks.md).
 
 **Acceptance criteria**
 - A new lecture gets a transcript after the worker runs, without teacher action.

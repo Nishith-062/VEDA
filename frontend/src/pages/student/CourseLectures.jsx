@@ -3,6 +3,26 @@ import axios from "axios";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
 import { pickAudioUrl } from "../../lib/audio";
+import { getTranscript } from "../../api/lecture.api";
+import { saveTranscript } from "../../lib/videoDB";
+
+// Saves a lecture's transcript for offline search, when one is ready. Never fails the download.
+const saveTranscriptOffline = async (lectureType, lecture) => {
+  if (lecture?.transcript?.status !== "ready") return;
+  try {
+    const { data } = await getTranscript(lectureType, lecture._id, lecture.transcript.version);
+    await saveTranscript({
+      lectureType,
+      lectureId: lecture._id,
+      title: lecture.title,
+      version: data.version,
+      language: data.language,
+      segments: data.segments,
+    });
+  } catch (err) {
+    console.warn("Transcript not saved offline:", err);
+  }
+};
 import {
   ArrowLeft,
   BookOpen,
@@ -112,6 +132,7 @@ const CourseLectures = () => {
       };
 
       await addVideo(videoFile);
+      await saveTranscriptOffline("video", lectures.find((l) => l._id === vidId));
 
       const objUrl = URL.createObjectURL(videoBlob);
       createdObjectUrlsRef.current.add(objUrl);
@@ -174,6 +195,7 @@ const CourseLectures = () => {
         slides: slideBlobs,
       };
       await addLecture(lectureObj);
+      await saveTranscriptOffline("audio", lecture);
       setOfflineLectures((prev) => [...prev, lectureObj]);
       toast.success("Audio+Slide Lecture saved offline!");
     } catch (err) {

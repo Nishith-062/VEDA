@@ -3,6 +3,7 @@ import { getAllVideos, getAllLectures } from "../lib/videoDB";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import OfflineSearch from "../components/student/OfflineSearch";
 
 function makeBlobFromStored(blobLike, type = "video/mp4") {
   if (!blobLike) return null;
@@ -66,6 +67,20 @@ export default function OfflineDownloads() {
 
   const totalCount = videos.length + audioLectures.length;
 
+  // Search result tapped: open the audio lecture at that moment, or seek the video on this page
+  const openResult = ({ lectureType, lectureId, start }) => {
+    if (lectureType === "audio") {
+      navigate(`/student/Audiolecture/${lectureId}?t=${Math.floor(start)}`);
+      return;
+    }
+    const video = document.querySelector(`video[data-video-id="${lectureId}"]`);
+    if (video) {
+      video.scrollIntoView({ behavior: "smooth", block: "center" });
+      video.currentTime = start;
+      video.play().catch(() => {});
+    }
+  };
+
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
       <div className="flex items-center justify-between mb-6">
@@ -93,6 +108,8 @@ export default function OfflineDownloads() {
         </button>
       )}
 
+      <OfflineSearch onOpen={openResult} />
+
       {totalCount === 0 ? (
         <p className="text-gray-500 text-center mt-10">
           {t("noOfflineLectures") || "No offline lectures found."}
@@ -113,6 +130,7 @@ export default function OfflineDownloads() {
                 </h2>
                 {src ? (
                   <video
+                    data-video-id={video.id}
                     controls
                     className="w-full rounded-lg border border-gray-200"
                     src={src}

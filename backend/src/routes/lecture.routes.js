@@ -5,6 +5,7 @@ import {
   getAudioLectures,
   getAudioLectureById,
 } from "../controllers/audioLecture.controller.js";
+import { getTranscript, retryAi } from "../controllers/transcript.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
 import { videoUpload, audioLectureUpload } from "../middleware/upload.middleware.js";
@@ -20,5 +21,9 @@ router.get("/", getVideoLectures);
 router.post("/upload", ...teacher, audioLectureUpload, uploadAudioLecture);
 router.get("/audio", getAudioLectures);
 router.get("/audio/:id", getAudioLectureById);
+
+// AI results (lectureType is "audio" or "video")
+router.get("/:lectureType/:id/transcript", protectRoute, getTranscript);
+router.post("/:lectureType/:id/ai/retry", ...teacher, retryAi);
 
 export default router;

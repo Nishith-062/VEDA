@@ -162,14 +162,19 @@ cd backend
 npm run migrate
 ```
 
+### AI worker (transcripts)
+
+Lecture transcripts and offline transcript search come from a separate **AI worker** that runs free, open-source tools (whisper.cpp) on any computer you have, or a free Google Colab session. Set `WORKER_TOKEN` in `backend/.env`, then follow [worker/README.md](worker/README.md). Queue older lectures with `npm run ai:backfill` in `backend`.
+
 ### Tests
 
 ```bash
-cd backend
-npm test
+cd backend && npm test    # API tests; start their own in-memory MongoDB (first run downloads it)
+cd worker && npm test     # AI worker logic (no whisper.cpp needed)
+cd frontend && npm test   # offline transcript search
 ```
 
-The backend tests start their own in-memory MongoDB, so they need no database or API keys. The first run downloads a MongoDB binary.
+None of them need a database, API keys or AI models.
 
 ## 🤝 Contributing
 
