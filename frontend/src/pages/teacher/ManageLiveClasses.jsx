@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { FileQuestionMark } from "lucide-react";
+import useCoursePicker from "../../hooks/useCoursePicker";
+import CourseSelect from "../../components/teacher/CourseSelect";
 
 export default function ManageLiveClasses() {
   const navigate = useNavigate();
@@ -17,6 +19,7 @@ export default function ManageLiveClasses() {
   const [activeClass, setActiveClass] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingClasses, setLoadingClasses] = useState(true); // ✅ skeleton toggle
+  const coursePicker = useCoursePicker();
 
   // ✅ Fetch teacher’s classes
   useEffect(() => {
@@ -51,10 +54,19 @@ export default function ManageLiveClasses() {
       ));
       return;
     }
+    if (!coursePicker.courseId) {
+      toast.error(t("chooseCourse"));
+      return;
+    }
 
     setLoading(true);
     try {
-      const res = await liveClassApi.scheduleClass({ title, startTime, description: "" });
+      const res = await liveClassApi.scheduleClass({
+        title,
+        startTime,
+        description: "",
+        course_id: coursePicker.courseId,
+      });
       setClasses([...classes, res.data.class]); // add new class to list
       toast.success("Class scheduled successfully!");
       setTitle("");
@@ -107,6 +119,7 @@ export default function ManageLiveClasses() {
       <div className="bg-white border rounded-xl shadow p-6 mb-8">
         <h2 className="text-xl font-semibold mb-4">{t("scheduleNewClass")}</h2>
         <div className="space-y-4">
+          <CourseSelect picker={coursePicker} />
           <input
             type="text"
             placeholder={t("classTitle")}

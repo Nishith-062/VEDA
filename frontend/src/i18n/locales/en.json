@@ -188,5 +188,10 @@
   "SteacherApprovalNote": "Teacher accounts are activated after your college admin approves them.",
   "SteacherPendingCreated": "Account created! Verify your email, then wait for your college admin to approve your teacher account.",
   "navChangePassword": "Change password",
-  "navLogout": "Logout"
+  "navLogout": "Logout",
+  "courseLabel": "Course",
+  "coursePlaceholder": "Select a course",
+  "noCourseAssigned": "No course is assigned to you yet. Ask your admin to create one.",
+  "chooseCourse": "Please choose a course.",
+  "yourCourses": "Your courses"
 }

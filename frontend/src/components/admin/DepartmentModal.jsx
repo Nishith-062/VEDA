@@ -1,5 +1,5 @@
 import {X} from 'lucide-react'
-export default function DepartmentModal({ type, formData, setFormData, onClose, onSubmit }) {
+export default function DepartmentModal({ type, faculty = [], formData, setFormData, onClose, onSubmit }) {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
       <div className="bg-white p-6 rounded-2xl shadow-lg w-[400px] relative">
@@ -66,6 +66,22 @@ export default function DepartmentModal({ type, formData, setFormData, onClose, 
                 }
                 className="w-full border p-2 rounded-lg"
               />
+              <select
+                value={formData.faculty_id}
+                onChange={(e) => setFormData({ ...formData, faculty_id: e.target.value })}
+                className="w-full border p-2 rounded-lg bg-white"
+                aria-label="Teacher"
+              >
+                <option value="">Select the teacher</option>
+                {faculty.map((f) => (
+                  <option key={f._id} value={f._id}>
+                    {f.fullName} ({f.email})
+                  </option>
+                ))}
+              </select>
+              {faculty.length === 0 && (
+                <p className="text-sm text-red-600">Add a teacher to this department first.</p>
+              )}
             </>
           )}
         </div>

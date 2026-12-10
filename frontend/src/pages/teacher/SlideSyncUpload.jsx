@@ -4,6 +4,8 @@ import { uploadAudioLecture } from "../../api/lecture.api";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { LoaderCircle } from "lucide-react";
+import useCoursePicker from "../../hooks/useCoursePicker";
+import CourseSelect from "../../components/teacher/CourseSelect";
 
 export default function SlideSyncUpload() {
   const navigate = useNavigate();
@@ -14,10 +16,15 @@ export default function SlideSyncUpload() {
   const [slides, setSlides] = useState([]);
   const [timestamps, setTimestamps] = useState("");
   const [loading, setLoading] = useState(false);
+  const coursePicker = useCoursePicker();
 
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!slides || slides.length === 0) return;
+    if (!coursePicker.courseId) {
+      toast.error(t("chooseCourse"));
+      return;
+    }
 
     setLoading(true);
 
@@ -38,6 +45,7 @@ export default function SlideSyncUpload() {
 
     const formData = new FormData();
     formData.append("title", title);
+    formData.append("course_id", coursePicker.courseId);
     formData.append("audio", audio);
     slides.forEach((file) => formData.append("slides", file));
     formData.append("timestamps", JSON.stringify(parsedTimestamps));
@@ -74,6 +82,7 @@ export default function SlideSyncUpload() {
         </h2>
 
         <form className="space-y-4" onSubmit={handleUpload}>
+          <CourseSelect picker={coursePicker} />
           {/* Title */}
           <div>
             <label className="block mb-2 font-medium text-gray-700">

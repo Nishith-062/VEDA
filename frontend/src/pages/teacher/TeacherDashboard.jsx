@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import "../../i18n";
 import { uploadVideoLecture } from "../../api/lecture.api";
 import toast from "react-hot-toast";
+import useCoursePicker from "../../hooks/useCoursePicker";
+import CourseSelect from "../../components/teacher/CourseSelect";
 
 export default function TeacherDashboard() {
   const { t } = useTranslation();
@@ -14,6 +16,7 @@ export default function TeacherDashboard() {
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const coursePicker = useCoursePicker();
 
   const handleFileChange = (e) => setVideoFile(e.target.files[0]);
 
@@ -23,12 +26,17 @@ export default function TeacherDashboard() {
       setMessage(t("selectVideoError"));
       return;
     }
+    if (!coursePicker.courseId) {
+      setMessage(t("chooseCourse"));
+      return;
+    }
 
     setUploading(true);
     setMessage("");
 
     const formData = new FormData();
     formData.append("title", title);
+    formData.append("course_id", coursePicker.courseId);
     formData.append("video", videoFile);
 
     try {
@@ -64,6 +72,16 @@ export default function TeacherDashboard() {
             {t("teacherDashboard")}
           </h1>
           <p className="mt-3 text-lg text-gray-600">{t("teacherSubtitle")}</p>
+          {coursePicker.courses.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span className="text-sm text-gray-500">{t("yourCourses")}:</span>
+              {coursePicker.courses.map((c) => (
+                <span key={c._id} className="rounded-full bg-white border border-indigo-200 px-3 py-1 text-sm text-indigo-700">
+                  {c.course_name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {/* Content */}
@@ -186,6 +204,7 @@ export default function TeacherDashboard() {
               </p>
 
               <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+                <CourseSelect picker={coursePicker} />
                 <div>
                   <label className="block mb-2 text-gray-700 font-medium">
                     {t("lectureTitle")}
