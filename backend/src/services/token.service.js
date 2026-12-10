@@ -1,26 +1,29 @@
 import jwt from "jsonwebtoken";
 import "../config/env.js";
 
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is not set. Add it to backend/.env (see .env.example).");
+}
+
+const TOKEN_TTL_DAYS = 7;
+
+// Signs a session token for the user and sets it as an httpOnly cookie.
 export const generateToken = (userId, res) => {
+  const token = jwt.sign({ userId }, JWT_SECRET, {
+    expiresIn: `${TOKEN_TTL_DAYS}d`,
+  });
 
-    // const JWT_SECRET = process.env.JWT_SECRET 
-    // console.log(JWT_SECRET);
-    
-    
-    
-    const token = jwt.sign({userId},'secret' ,{
-        expiresIn:"7d",
-    });
+  res.cookie("jwt", token, {
+    maxAge: TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
+    httpOnly: true, // not readable from JS (XSS)
+    sameSite: "none", // frontend and backend are on different sites
+    secure: true,
+    path: "/",
+  });
 
-
-    res.cookie("jwt",token, {
-        maxAge:7 * 24 * 60 * 60 * 1000, //MS
-        httpOnly: true, // prevent XSS attacks cross-site scripting attacks
-        sameSite: "none", //CSRF attacks cross-site request forgery attacks
-        secure: true,
-        path: "/", // <--- this ensures only one cookie exists
-
-    });
-    
-    return token;
+  return token;
 };
+
+// Returns the token payload, or throws if the token is invalid or expired.
+export const verifyToken = (token) => jwt.verify(token, JWT_SECRET);

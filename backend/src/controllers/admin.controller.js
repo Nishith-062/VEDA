@@ -2,6 +2,7 @@ import User from "../models/user.model.js";
 import Department from "../models/department.model.js";
 import Course from "../models/course.model.js";
 import College from "../models/college.model.js";
+import { hashPassword } from "../services/password.service.js";
 
 // ----------------------------
 // 1. Get all departments for admin's college
@@ -115,10 +116,12 @@ export const createStudent = async (req, res) => {
     if (!department)
       return res.status(404).json({ message: "Department not found" });
 
+    // Admin-created accounts are trusted: no verification email is sent for them
     const student = await User.create({
       fullName,
       email,
-      password,
+      password: await hashPassword(password),
+      isVerified: true,
       role: "Student",
       department_id,
       department_name: department.name,
@@ -148,7 +151,8 @@ export const createTeacher = async (req, res) => {
     const teacher = await User.create({
       fullName,
       email,
-      password,
+      password: await hashPassword(password),
+      isVerified: true,
       role: "Teacher",
       department_id,
       department_name: department.name,
@@ -161,7 +165,6 @@ export const createTeacher = async (req, res) => {
 
     res.status(201).json({ message: "Teacher created", teacher });
   } catch (err) {
-    console.log('sdfwe')
     res.status(500).json({ message: err.message });
   }
 };
