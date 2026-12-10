@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# PWA dev build output
+dev-dist
+
+# Environment files
+.env
+.env.*
+!.env.example

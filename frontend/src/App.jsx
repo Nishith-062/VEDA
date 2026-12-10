@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import Languageselector from "./pages/Languageselector";
 import Online from "./components/Online";
 import Chatbot from "./components/Chatbot";
-import BroadCast from "./components/BroadCastLiveStream";
 import StudentLiveClasses from "./pages/StudentLiveClasses";
 import TeacherManageClass from "./pages/TeacherManageClass";
 import BroadcastPage from "./pages/BroadcastPage";
