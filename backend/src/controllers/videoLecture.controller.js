@@ -24,6 +24,7 @@ export const uploadVideoLecture = async (req, res) => {
   } catch (err) {
     console.error(err);
     removeFile(outputPath);
+    removeFile(inputPath);
     return res
       .status(500)
       .json({ success: false, error: "Compression failed: " + err.message });

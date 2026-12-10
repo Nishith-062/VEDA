@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import sharp from "sharp";
 import AudioLecture from "../models/audioLecture.model.js";
+import Course from "../models/course.model.js";
 import { uploadBufferToCloudinary } from "../services/media.service.js";
 
 // Converts "SS", "MM:SS" or "H:MM:SS" (or a number) to seconds.
@@ -18,10 +19,22 @@ export const uploadAudioLecture = async (req, res) => {
   try {
     const { title, timestamps } = req.body;
 
-    if (!title || !req.files.audio || !req.files.slides || !timestamps)
+    if (!title || !req.files?.audio || !req.files?.slides || !timestamps)
       return res.status(400).json({ message: "All fields are required" });
 
-    const parsedTimestamps = JSON.parse(timestamps);
+    let parsedTimestamps;
+    try {
+      parsedTimestamps = JSON.parse(timestamps);
+    } catch {
+      return res.status(400).json({ message: "Timestamps must be a JSON array" });
+    }
+
+    const course = await Course.findOne({ faculty_id: req.user._id }).select("_id course_name");
+    if (!course) {
+      return res
+        .status(400)
+        .json({ message: "No course is assigned to you yet. Ask your admin to create one." });
+    }
     const slides = [];
 
     for (let i = 0; i < req.files.slides.length; i++) {
@@ -45,8 +58,14 @@ export const uploadAudioLecture = async (req, res) => {
     const audioFile = req.files.audio[0];
     const audioUrl = await uploadBufferToCloudinary(audioFile.buffer, "veda/audio", "auto");
 
+    const uploadedBytes = [audioFile, ...req.files.slides].reduce((sum, f) => sum + f.size, 0);
+
     const lecture = new AudioLecture({
       title,
+      faculty_id: req.user._id,
+      course_id: course._id,
+      course_name: course.course_name,
+      originalSize: uploadedBytes / (1024 * 1024), // MB, same unit as video lectures
       audio: audioUrl,
       slides,
     });
