@@ -8,11 +8,11 @@ export const scheduleClass = async (req, res) => {
     const { title, description, startTime } = req.body;
     const faculty_id = req.user._id;
 
-    let course = await Course.findOne({ faculty_id }).select("_id");
+    const course = await Course.findOne({ faculty_id }).select("_id");
     if (!course) {
-      course = await Course.create({
-        faculty_id,
-        course_name: "Default Course",
+      return res.status(400).json({
+        success: false,
+        message: "No course is assigned to you yet. Ask your admin to create one.",
       });
     }
 
@@ -53,10 +53,10 @@ export const startClass = async (req, res) => {
     const liveClass = await LiveClass.findById(id);
     if (!liveClass) return res.status(404).json({ message: "Class not found" });
 
+    await createRoom(liveClass.streamId);
+
     liveClass.status = "live";
     await liveClass.save();
-
-    createRoom(liveClass.streamId);
 
     const token = await createAccessToken(req.user.fullName.toString(), {
       room: liveClass.streamId,
@@ -89,7 +89,7 @@ export const endClass = async (req, res) => {
     liveClass.endTime = new Date();
     await liveClass.save();
 
-    deleteRoom(liveClass.streamId);
+    await deleteRoom(liveClass.streamId);
 
     res.json({ success: true, class: liveClass });
   } catch (error) {

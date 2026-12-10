@@ -9,16 +9,24 @@ const MAX_PAGES = 10;
 
 // Teacher: schedule an audio + slides live class from an uploaded PDF.
 export const scheduleAudioLiveClass = async (req, res) => {
+  const pdfPath = req.file ? path.resolve(req.file.path) : null;
+
   try {
     const { title, starttime } = req.body;
-    const pdfFile = req.file;
     const faculty_id = req.user._id;
 
-    if (!pdfFile) {
+    if (!pdfPath) {
       return res.status(400).json({ error: "PDF file is required" });
     }
 
-    const pdfPath = path.resolve(pdfFile.path);
+    // Check the course first so we don't upload to Cloudinary for nothing
+    const course = await Course.findOne({ faculty_id }).select("_id");
+    if (!course) {
+      return res.status(400).json({
+        success: false,
+        message: "No course is assigned to you yet. Ask your admin to create one.",
+      });
+    }
 
     // Upload the PDF to Cloudinary as an image resource so pages can be rendered as PNGs
     const pdfUpload = await cloudinary.uploader.upload(pdfPath, {
@@ -43,18 +51,8 @@ export const scheduleAudioLiveClass = async (req, res) => {
       );
     }
 
-    fs.unlinkSync(pdfPath);
-
     if (!slideUrls.length) {
       return res.status(400).json({ error: "No slides generated" });
-    }
-
-    let course = await Course.findOne({ faculty_id }).select("_id");
-    if (!course) {
-      course = await Course.create({
-        faculty_id,
-        course_name: "Default Course",
-      });
     }
 
     const newClass = await AudioLiveClass.create({
@@ -77,6 +75,9 @@ export const scheduleAudioLiveClass = async (req, res) => {
       success: false,
       error: err.message,
     });
+  } finally {
+    // Always remove the temp PDF, whatever happened above
+    if (pdfPath && fs.existsSync(pdfPath)) fs.unlinkSync(pdfPath);
   }
 };
 
@@ -111,10 +112,10 @@ export const startAudioClass = async (req, res) => {
     const liveClass = await AudioLiveClass.findById(id);
     if (!liveClass) return res.status(404).send({ message: "class Not found" });
 
+    await createRoom(liveClass.streamId);
+
     liveClass.status = "live";
     await liveClass.save();
-
-    createRoom(liveClass.streamId);
 
     const token = await createAccessToken(req.user.fullName.toString(), {
       room: liveClass.streamId,
@@ -147,7 +148,7 @@ export const endAudioClass = async (req, res) => {
     liveClass.endTime = new Date();
     await liveClass.save();
 
-    deleteRoom(liveClass.streamId);
+    await deleteRoom(liveClass.streamId);
 
     res.json({ success: true, class: liveClass });
   } catch (error) {

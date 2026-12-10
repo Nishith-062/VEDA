@@ -7,26 +7,27 @@ const apiSecret = process.env.LIVEKIT_API_SECRET;
 
 const roomService = () => new RoomServiceClient(wsUrl, apiKey, apiSecret);
 
-// Creates the LiveKit room for a class (fire-and-forget, as before).
-export const createRoom = (roomName) => {
-  roomService()
-    .createRoom({
+// Creates the LiveKit room for a class. Resolves if the room already exists; throws on other errors.
+export const createRoom = async (roomName) => {
+  try {
+    await roomService().createRoom({
       name: roomName,
-      emptyTimeout: 1 * 60,
+      emptyTimeout: 60, // seconds before an empty room closes
       maxParticipants: 20,
-    })
-    .then((room) => {
-      console.log("room created", room);
     });
+  } catch (err) {
+    if (!String(err?.message).includes("already exists")) throw err;
+  }
 };
 
-// Deletes the LiveKit room for a class (fire-and-forget, as before).
-export const deleteRoom = (roomName) => {
-  roomService()
-    .deleteRoom(roomName)
-    .then(() => {
-      console.log("room deleted");
-    });
+// Deletes the LiveKit room for a class. Never throws: the class is already marked ended,
+// and LiveKit closes empty rooms on its own after emptyTimeout.
+export const deleteRoom = async (roomName) => {
+  try {
+    await roomService().deleteRoom(roomName);
+  } catch (err) {
+    console.error(`Failed to delete LiveKit room ${roomName}:`, err.message);
+  }
 };
 
 // Returns a signed LiveKit join token for `identity` with the given room grant.
