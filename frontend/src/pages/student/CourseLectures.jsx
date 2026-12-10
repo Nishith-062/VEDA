@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   addVideo,
+  addLecture,
   getAllVideos,
   getAllLectures,
 } from "../../lib/videoDB";

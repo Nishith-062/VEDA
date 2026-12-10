@@ -36,9 +36,8 @@ const StudentLiveClasses = () => {
       try{
         const res = await getScheduledAudioClasses();
         setAudioClasses(res.data.classes || []);
-          console.log(Audioclasses);
          }catch(e){
-             console.error("Error fetching classes:", error.response || error.message);
+             console.error("Error fetching audio classes:", e.response || e.message);
          }
          finally{
                setLoadingClasses(false);
