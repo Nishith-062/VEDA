@@ -4,7 +4,8 @@ import toast from "react-hot-toast";
 const DB_NAME = "VideoDB";
 const STORE_NAME = "videos";
 const AudioLectureStore = "audiolecture";
-const DB_VERSION = 2;
+const TranscriptStore = "transcripts"; // id: "<audio|video>:<lectureId>"
+const DB_VERSION = 3;
 
 /* ---------- Open DB with Auto-Recovery ---------- */
 export async function openDB() {
@@ -28,6 +29,10 @@ export async function openDB() {
 
       if (!db.objectStoreNames.contains(AudioLectureStore)) {
         db.createObjectStore(AudioLectureStore, { keyPath: "id" });
+      }
+
+      if (!db.objectStoreNames.contains(TranscriptStore)) {
+        db.createObjectStore(TranscriptStore, { keyPath: "id" });
       }
     };
 
@@ -151,3 +156,27 @@ export async function getAllLectures() {
     }
   });
 }
+
+/* ---------- Transcripts (searchable offline) ---------- */
+export const transcriptKey = (lectureType, lectureId) => `${lectureType}:${lectureId}`;
+
+// transcript: { lectureType, lectureId, title, version, language, segments }
+export async function saveTranscript(transcript) {
+  return runTransaction(TranscriptStore, "readwrite", (store) =>
+    store.put({ ...transcript, id: transcriptKey(transcript.lectureType, transcript.lectureId) })
+  );
+}
+
+const readStore = async (storeName, read) => {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const request = read(db.transaction(storeName, "readonly").objectStore(storeName));
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+};
+
+export const getStoredTranscript = (lectureType, lectureId) =>
+  readStore(TranscriptStore, (store) => store.get(transcriptKey(lectureType, lectureId)));
+
+export const getAllStoredTranscripts = () => readStore(TranscriptStore, (store) => store.getAll());

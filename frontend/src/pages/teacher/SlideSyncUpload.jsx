@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { LoaderCircle } from "lucide-react";
 import useCoursePicker from "../../hooks/useCoursePicker";
 import CourseSelect from "../../components/teacher/CourseSelect";
+import LectureLanguageSelect from "../../components/teacher/LectureLanguageSelect";
 
 export default function SlideSyncUpload() {
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function SlideSyncUpload() {
   const [timestamps, setTimestamps] = useState("");
   const [loading, setLoading] = useState(false);
   const coursePicker = useCoursePicker();
+  const [language, setLanguage] = useState("auto");
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -46,6 +48,7 @@ export default function SlideSyncUpload() {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("course_id", coursePicker.courseId);
+    formData.append("language", language);
     formData.append("audio", audio);
     slides.forEach((file) => formData.append("slides", file));
     formData.append("timestamps", JSON.stringify(parsedTimestamps));
@@ -83,6 +86,7 @@ export default function SlideSyncUpload() {
 
         <form className="space-y-4" onSubmit={handleUpload}>
           <CourseSelect picker={coursePicker} />
+          <LectureLanguageSelect value={language} onChange={setLanguage} />
           {/* Title */}
           <div>
             <label className="block mb-2 font-medium text-gray-700">
