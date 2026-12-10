@@ -1,6 +1,7 @@
 import path from "path";
 import express from "express";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import cors from "cors";
 import apiRoutes from "./routes/index.js";
 
@@ -21,6 +22,8 @@ app.use(
   })
 );
 
+// gzip JSON/text responses (lists, transcripts); media is already compressed and skipped
+app.use(compression());
 app.use(express.json());
 app.use(cookieParser());
 

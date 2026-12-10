@@ -29,6 +29,7 @@ export default function DepartmentDetails() {
     password: "",
     course_name: "",
     description: "",
+    faculty_id: "",
   });
 
   // ✅ Fetch department details
@@ -64,6 +65,7 @@ export default function DepartmentDetails() {
         password: "",
         course_name: "",
         description: "",
+        faculty_id: "",
       });
       fetchDepartment(); // refresh data
       toast.success(`${formType} added successfully`);
@@ -194,6 +196,7 @@ export default function DepartmentDetails() {
       {showModal && (
         <DepartmentModal
           type={formType}
+          faculty={department.faculty || []}
           formData={formData}
           setFormData={setFormData}
           onClose={() => setShowModal(false)}

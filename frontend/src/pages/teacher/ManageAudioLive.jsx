@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/useAuthStore";
 import * as audioLiveApi from "../../api/audioLiveClass.api";
+import useCoursePicker from "../../hooks/useCoursePicker";
+import CourseSelect from "../../components/teacher/CourseSelect";
 
 function ManageAudioLive() {
   const navigate = useNavigate();
@@ -19,6 +21,7 @@ function ManageAudioLive() {
   const [loading, setloading] = useState(false);
   const [classes, setClasses] = useState([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  const coursePicker = useCoursePicker();
 
   // Submit handler
   const handleSubmit = async (e) => {
@@ -27,10 +30,15 @@ function ManageAudioLive() {
       alert("Fill all the details Before scheduling");
       return;
     }
+    if (!coursePicker.courseId) {
+      alert("Please choose a course.");
+      return;
+    }
 
     const data = new FormData();
     data.append("title", formdata.title);
     data.append("starttime", formdata.starttime);
+    data.append("course_id", coursePicker.courseId);
     data.append("pdf", formdata.file);
 
     try {
@@ -104,6 +112,7 @@ function ManageAudioLive() {
           Schedule Audio Slide Live Class
         </h1>
         <div>
+          <CourseSelect picker={coursePicker} className="m-3" />
           <input
             type="text"
             placeholder="Enter the Title..."

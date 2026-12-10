@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
+import { pickAudioUrl } from "../../lib/audio";
 import {
   ArrowLeft,
   BookOpen,
@@ -149,10 +150,9 @@ const CourseLectures = () => {
     try {
       setDownloading((prev) => ({ ...prev, [lecture._id]: true }));
 
-      // Audio
-      const audioUrl = lecture.audio.startsWith("http")
-        ? lecture.audio
-        : `${backendUrl}${lecture.audio}`;
+      // Audio: the small Opus copy, or the original where Opus can't play
+      const audioSrc = pickAudioUrl(lecture);
+      const audioUrl = audioSrc.startsWith("http") ? audioSrc : `${backendUrl}${audioSrc}`;
       const audioRes = await axios.get(audioUrl, { responseType: "blob" });
 
       // Slides
@@ -170,6 +170,7 @@ const CourseLectures = () => {
         id: lecture._id,
         title: lecture.title,
         audio: audioRes.data,
+        audioMime: audioRes.data.type || lecture.audioMime,
         slides: slideBlobs,
       };
       await addLecture(lectureObj);

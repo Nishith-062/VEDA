@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import AudioLiveClass from "../models/audioLiveClass.model.js";
-import Course from "../models/course.model.js";
+import { resolveTeacherCourse } from "../services/course.service.js";
 import cloudinary from "../config/cloudinary.js";
 import { wsUrl, createRoom, deleteRoom, createAccessToken } from "../config/livekit.js";
 
@@ -20,13 +20,8 @@ export const scheduleAudioLiveClass = async (req, res) => {
     }
 
     // Check the course first so we don't upload to Cloudinary for nothing
-    const course = await Course.findOne({ faculty_id }).select("_id");
-    if (!course) {
-      return res.status(400).json({
-        success: false,
-        message: "No course is assigned to you yet. Ask your admin to create one.",
-      });
-    }
+    const { course, error } = await resolveTeacherCourse(faculty_id, req.body.course_id);
+    if (error) return res.status(error.status).json({ success: false, message: error.message });
 
     // Upload the PDF to Cloudinary as an image resource so pages can be rendered as PNGs
     const pdfUpload = await cloudinary.uploader.upload(pdfPath, {

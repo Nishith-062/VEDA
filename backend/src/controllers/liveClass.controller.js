@@ -1,5 +1,5 @@
 import LiveClass from "../models/liveClass.model.js";
-import Course from "../models/course.model.js";
+import { resolveTeacherCourse } from "../services/course.service.js";
 import { wsUrl, createRoom, deleteRoom, createAccessToken } from "../config/livekit.js";
 
 // Teacher: schedule a new video live class.
@@ -8,13 +8,8 @@ export const scheduleClass = async (req, res) => {
     const { title, description, startTime } = req.body;
     const faculty_id = req.user._id;
 
-    const course = await Course.findOne({ faculty_id }).select("_id");
-    if (!course) {
-      return res.status(400).json({
-        success: false,
-        message: "No course is assigned to you yet. Ask your admin to create one.",
-      });
-    }
+    const { course, error } = await resolveTeacherCourse(faculty_id, req.body.course_id);
+    if (error) return res.status(error.status).json({ success: false, message: error.message });
 
     const roomName = `class-${faculty_id}-${Date.now()}`;
 

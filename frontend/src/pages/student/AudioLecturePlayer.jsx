@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getAudioLecture } from "../../api/lecture.api";
+import { pickAudioUrl } from "../../lib/audio";
 import { getLectureById } from "../../lib/videoDB";
 import {
   ChevronLeft,
@@ -52,7 +53,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
           if (localLecture) {
             console.log("📦 Loaded offline lecture:", localLecture.title);
 
-            const audioUrl = makeBlobUrl(localLecture.audio, "audio/mp3");
+            const audioUrl = makeBlobUrl(localLecture.audio, localLecture.audioMime || "audio/webm");
             const slidesWithUrls = (localLecture.slides || []).map((s) => ({
               ...s,
               slideUrl: makeBlobUrl(s.blob, "image/png"),
@@ -71,9 +72,9 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
           if (fetchedLecture) {
             setLecture({
               ...fetchedLecture,
-              audio: fetchedLecture.audio.startsWith("http")
-                ? fetchedLecture.audio
-                : `${backendUrl}${fetchedLecture.audio}`,
+              audio: pickAudioUrl(fetchedLecture).startsWith("http")
+                ? pickAudioUrl(fetchedLecture)
+                : `${backendUrl}${pickAudioUrl(fetchedLecture)}`,
               slides: (fetchedLecture.slides || []).map((s) => ({
                 ...s,
                 slideUrl: s.slideUrl?.startsWith("http")

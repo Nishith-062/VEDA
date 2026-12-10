@@ -58,7 +58,7 @@ export const getAudioCourses = async (req, res) => {
 
     const lectures = await AudioLecture.find({ course_id: courseId })
       .populate("faculty_id", "fullName email")
-      .select("title audio slides duration createdAt");
+      .select("title audio audioMime audioOriginal slides duration createdAt");
 
     if (!lectures.length) {
       return res.status(404).json({ message: "No lectures found for this course" });

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 const departmentSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, unique: true, trim: true },
+    name: { type: String, required: true, trim: true }, // unique per college (index below)
     description: String,
     college_id: {
       type: mongoose.Schema.Types.ObjectId,
@@ -15,6 +15,9 @@ const departmentSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Two colleges may both have a "CSE" department; names only clash within one college.
+departmentSchema.index({ college_id: 1, name: 1 }, { unique: true });
 
 const Department = mongoose.model("Department", departmentSchema);
 export default Department;
