@@ -6,7 +6,6 @@ sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
 export const sendVerificationEmail = async (email, token) => {
   const verifyUrl = `${process.env.CLIENT_URL}/verify/${token}`;
-console.log(process.env.SENDGRID_API_KEY);
 
   const msg = {
     to: email,
