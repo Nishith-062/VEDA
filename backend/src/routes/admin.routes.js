@@ -8,6 +8,10 @@ import {
   createCourse,
   deleteStudent,
   deleteTeacher,
+  getPendingTeachers,
+  approveTeacher,
+  rejectTeacher,
+  inviteAdmin,
 } from "../controllers/admin.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 import { requireRole } from "../middleware/role.middleware.js";
@@ -28,7 +32,13 @@ router.delete("/students/:id", deleteStudent);
 
 // Teachers
 router.post("/faculty", createTeacher);
+router.get("/teachers/pending", getPendingTeachers);
+router.post("/teachers/:id/approve", approveTeacher);
+router.post("/teachers/:id/reject", rejectTeacher);
 router.delete("/teachers/:id", deleteTeacher);
+
+// Admins
+router.post("/admins", inviteAdmin);
 
 // Courses
 router.post("/courses", createCourse);

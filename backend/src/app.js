@@ -6,6 +6,9 @@ import apiRoutes from "./routes/index.js";
 
 const app = express();
 
+// Render (and most hosts) sit behind one proxy; needed for correct client IPs in rate limits
+app.set("trust proxy", 1);
+
 app.use(
   cors({
     origin: [

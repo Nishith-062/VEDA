@@ -1,44 +1,37 @@
+import crypto from "crypto";
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import Department from "../models/department.model.js";
 import Course from "../models/course.model.js";
 import College from "../models/college.model.js";
-import { hashPassword } from "../services/password.service.js";
+import { hashPassword, validatePassword } from "../services/password.service.js";
+import { createOneTimeToken, INVITE_TTL } from "../services/oneTimeToken.service.js";
+import { sendInviteEmail } from "../services/email.service.js";
+
+// Every admin action is limited to the admin's own college. Anything outside it
+// answers 404, so admins can't even learn that it exists.
+
+const isId = (id) => mongoose.Types.ObjectId.isValid(id);
+const normaliseEmail = (email) => (typeof email === "string" ? email.trim().toLowerCase() : "");
+
+const findDepartmentInCollege = (id, collegeId) =>
+  isId(id) ? Department.findOne({ _id: id, college_id: collegeId }) : null;
+
+const findUserInCollege = (id, role, collegeId) =>
+  isId(id) ? User.findOne({ _id: id, role, college_id: collegeId }) : null;
+
+const emailTaken = async (email) => !!(await User.exists({ email }));
 
 // ----------------------------
-// 1. Get all departments for admin's college
+// Departments
+
 export const getDepartments = async (req, res) => {
   try {
     const departments = await Department.aggregate([
       { $match: { college_id: req.user.college_id } },
-      // Lookup Students
-      {
-        $lookup: {
-          from: "users",
-          localField: "students",
-          foreignField: "_id",
-          as: "studentsList",
-        },
-      },
-      // Lookup Faculty
-      {
-        $lookup: {
-          from: "users",
-          localField: "faculty",
-          foreignField: "_id",
-          as: "facultyList",
-        },
-      },
-      // Lookup Courses
-      {
-        $lookup: {
-          from: "courses",
-          localField: "_id",
-          foreignField: "department_id",
-          as: "coursesList",
-        },
-      },
-
-      // Project only needed fields + counts
+      { $lookup: { from: "users", localField: "students", foreignField: "_id", as: "studentsList" } },
+      { $lookup: { from: "users", localField: "faculty", foreignField: "_id", as: "facultyList" } },
+      { $lookup: { from: "courses", localField: "_id", foreignField: "department_id", as: "coursesList" } },
       {
         $project: {
           _id: 1,
@@ -57,19 +50,17 @@ export const getDepartments = async (req, res) => {
   }
 };
 
-
-// ----------------------------
-// 2. Get department details (faculty + students)
 export const getDepartmentDetails = async (req, res) => {
   try {
-    const { id } = req.params;
-    const department = await Department.findById(id)
-      .populate({ path: "faculty", select: "fullName email role" })
-      .populate({ path: "students", select: "fullName email role" })
-      .populate({ path: "courses", select: "course_name description" })
+    const query = findDepartmentInCollege(req.params.id, req.user.college_id);
+    const department =
+      query &&
+      (await query
+        .populate({ path: "faculty", select: "fullName email role" })
+        .populate({ path: "students", select: "fullName email role" })
+        .populate({ path: "courses", select: "course_name description" }));
 
-    if (!department)
-      return res.status(404).json({ message: "Department not found" });
+    if (!department) return res.status(404).json({ message: "Department not found" });
 
     res.status(200).json(department);
   } catch (err) {
@@ -77,18 +68,13 @@ export const getDepartmentDetails = async (req, res) => {
   }
 };
 
-// ----------------------------
-// 3. Create department
 export const createDepartment = async (req, res) => {
   try {
     const { name, description } = req.body;
+    if (!name?.trim()) return res.status(400).json({ message: "Department name is required" });
 
-    const exists = await Department.findOne({
-      name,
-      college_id: req.user.college_id,
-    });
-    if (exists)
-      return res.status(400).json({ message: "Department already exists" });
+    const exists = await Department.findOne({ name, college_id: req.user.college_id });
+    if (exists) return res.status(400).json({ message: "Department already exists" });
 
     const department = await Department.create({
       name,
@@ -107,80 +93,76 @@ export const createDepartment = async (req, res) => {
 };
 
 // ----------------------------
-// 4. Create student
-export const createStudent = async (req, res) => {
+// Students and teachers
+
+const createMember = (role, listField) => async (req, res) => {
   try {
-    const { fullName, email, password, department_id } = req.body;
+    const { fullName, password, department_id } = req.body;
+    const email = normaliseEmail(req.body.email);
 
-    const department = await Department.findById(department_id);
-    if (!department)
-      return res.status(404).json({ message: "Department not found" });
+    if (!fullName || !email) return res.status(400).json({ message: "Name and email are required" });
+    const passwordError = validatePassword(password);
+    if (passwordError) return res.status(400).json({ message: passwordError });
 
-    // Admin-created accounts are trusted: no verification email is sent for them
-    const student = await User.create({
+    const department = await findDepartmentInCollege(department_id, req.user.college_id);
+    if (!department) return res.status(404).json({ message: "Department not found" });
+
+    if (await emailTaken(email)) return res.status(400).json({ message: "Email already exists" });
+
+    // Admin-created accounts are trusted: verified and approved, no email sent
+    const member = await User.create({
       fullName,
       email,
       password: await hashPassword(password),
       isVerified: true,
-      role: "Student",
-      department_id,
+      approvalStatus: "approved",
+      role,
+      department_id: department._id,
       department_name: department.name,
       college_id: req.user.college_id,
     });
 
-    await Department.findByIdAndUpdate(department_id, {
-      $push: { students: student._id },
-    });
+    await Department.updateOne({ _id: department._id }, { $addToSet: { [listField]: member._id } });
 
-    res.status(201).json({ message: "Student created", student });
+    res.status(201).json({ message: `${role} created`, [role.toLowerCase()]: member });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-// ----------------------------
-// 5. Create teacher
-export const createTeacher = async (req, res) => {
+export const createStudent = createMember("Student", "students");
+export const createTeacher = createMember("Teacher", "faculty");
+
+const deleteMember = (role, listField) => async (req, res) => {
   try {
-    const { fullName, email, password, department_id } = req.body;
+    const member = await findUserInCollege(req.params.id, role, req.user.college_id);
+    if (!member) return res.status(404).json({ message: `${role} not found` });
 
-    const department = await Department.findById(department_id);
-    if (!department)
-      return res.status(404).json({ message: "Department not found" });
+    await Department.updateOne({ _id: member.department_id }, { $pull: { [listField]: member._id } });
+    await User.deleteOne({ _id: member._id });
 
-    const teacher = await User.create({
-      fullName,
-      email,
-      password: await hashPassword(password),
-      isVerified: true,
-      role: "Teacher",
-      department_id,
-      department_name: department.name,
-      college_id: req.user.college_id,
-    });
-
-    await Department.findByIdAndUpdate(department_id, {
-      $push: { faculty: teacher._id },
-    });
-
-    res.status(201).json({ message: "Teacher created", teacher });
+    res.status(200).json({ message: `${role} removed` });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: err.message });
   }
 };
 
+export const deleteStudent = deleteMember("Student", "students");
+export const deleteTeacher = deleteMember("Teacher", "faculty");
+
 // ----------------------------
-// 6. Create course
+// Courses
+
 export const createCourse = async (req, res) => {
   try {
     const { course_name, description, department_id, faculty_id } = req.body;
 
-    const department = await Department.findById(department_id);
+    const department = await findDepartmentInCollege(department_id, req.user.college_id);
     if (!department) return res.status(404).json({ message: "Department not found" });
 
-    const faculty = await User.findById(faculty_id);
-    if (!faculty || faculty.role !== "Teacher")
-      return res.status(400).json({ message: "Invalid faculty" });
+    const faculty = await findUserInCollege(faculty_id, "Teacher", req.user.college_id);
+    if (!faculty) return res.status(400).json({ message: "Invalid faculty" });
 
     const course = await Course.create({
       course_name,
@@ -190,9 +172,7 @@ export const createCourse = async (req, res) => {
       faculty_id,
     });
 
-    await Department.findByIdAndUpdate(department_id, {
-      $push: { courses: course._id },
-    });
+    await Department.updateOne({ _id: department_id }, { $addToSet: { courses: course._id } });
 
     res.status(201).json({ message: "Course created", course });
   } catch (err) {
@@ -201,46 +181,114 @@ export const createCourse = async (req, res) => {
 };
 
 // ----------------------------
-// 7. Delete student
-export const deleteStudent = async (req, res) => {
+// Teacher sign-up approvals
+
+export const getPendingTeachers = async (req, res) => {
   try {
-    const { id } = req.params;
+    const teachers = await User.find({
+      role: "Teacher",
+      approvalStatus: "pending",
+      college_id: req.user.college_id,
+    })
+      .select("fullName email department_id department_name isVerified createdAt")
+      .sort({ createdAt: 1 })
+      .lean();
 
-    const student = await User.findById(id);
-    if (!student || student.role !== "Student")
-      return res.status(404).json({ message: "Student not found" });
+    // Attach the course each teacher asked for at signup
+    const courses = await Course.find({ faculty_id: { $in: teachers.map((t) => t._id) } })
+      .select("faculty_id course_name")
+      .lean();
+    const courseByTeacher = new Map(courses.map((c) => [String(c.faculty_id), c.course_name]));
 
-    await Department.findByIdAndUpdate(student.department_id, {
-      $pull: { students: student._id },
+    res.status(200).json({
+      teachers: teachers.map((t) => ({ ...t, course_name: courseByTeacher.get(String(t._id)) || null })),
     });
-
-    await User.findByIdAndDelete(id); // ✅ Updated
-    res.status(200).json({ message: "Student removed" });
   } catch (err) {
-    console.error(err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+export const approveTeacher = async (req, res) => {
+  try {
+    const teacher = await findUserInCollege(req.params.id, "Teacher", req.user.college_id);
+    if (!teacher || teacher.approvalStatus !== "pending")
+      return res.status(404).json({ message: "Pending teacher not found" });
+
+    teacher.approvalStatus = "approved";
+    await teacher.save();
+
+    const courseIds = (await Course.find({ faculty_id: teacher._id }).select("_id")).map((c) => c._id);
+    await Department.updateOne(
+      { _id: teacher.department_id },
+      { $addToSet: { faculty: teacher._id, courses: { $each: courseIds } } }
+    );
+
+    res.status(200).json({ message: "Teacher approved" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// Rejecting removes the request completely, so the person can sign up again if it was a mistake.
+export const rejectTeacher = async (req, res) => {
+  try {
+    const teacher = await findUserInCollege(req.params.id, "Teacher", req.user.college_id);
+    if (!teacher || teacher.approvalStatus !== "pending")
+      return res.status(404).json({ message: "Pending teacher not found" });
+
+    await Course.deleteMany({ faculty_id: teacher._id });
+    await User.deleteOne({ _id: teacher._id });
+
+    res.status(200).json({ message: "Teacher request rejected" });
+  } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
 // ----------------------------
-// 8. Delete teacher
-export const deleteTeacher = async (req, res) => {
+// Admin invites
+
+export const inviteAdmin = async (req, res) => {
+  const { fullName } = req.body;
+  const email = normaliseEmail(req.body.email);
+  if (!fullName?.trim() || !email) return res.status(400).json({ message: "Name and email are required" });
+
   try {
-    const { id } = req.params;
+    if (await emailTaken(email)) return res.status(400).json({ message: "Email already exists" });
 
-    const teacher = await User.findById(id);
-    if (!teacher || teacher.role !== "Teacher")
-      return res.status(404).json({ message: "Teacher not found" });
+    const college = await College.findById(req.user.college_id).select("name");
+    const { token, hash, expires } = createOneTimeToken(INVITE_TTL);
 
-    await Department.findByIdAndUpdate(teacher.department_id, {
-      $pull: { faculty: teacher._id },
+    // Unusable random password until they open the link and set their own
+    const admin = await User.create({
+      role: "Admin",
+      fullName: fullName.trim(),
+      email,
+      password: await hashPassword(crypto.randomBytes(32).toString("hex")),
+      isVerified: true,
+      approvalStatus: "approved",
+      college_id: req.user.college_id,
+      resetTokenHash: hash,
+      resetTokenExpires: expires,
+      resetSentAt: new Date(),
     });
 
-    await User.findByIdAndDelete(id); // ✅ Updated
-    res.status(200).json({ message: "Teacher removed" });
+    try {
+      await sendInviteEmail(email, token, {
+        fullName: admin.fullName,
+        invitedBy: req.user.fullName,
+        collegeName: college?.name || "your college",
+      });
+    } catch (err) {
+      console.error("Failed to send invite email:", err);
+      await User.deleteOne({ _id: admin._id });
+      return res.status(502).json({ message: "Could not send the invite email. Please try again." });
+    }
+
+    await College.updateOne({ _id: req.user.college_id }, { $addToSet: { managers: admin._id } });
+
+    res.status(201).json({ message: `Invite sent to ${email}` });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ message: err.message });
   }
 };
-
