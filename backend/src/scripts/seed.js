@@ -1,5 +1,8 @@
+// Wipes ALL VEDA collections and inserts demo data.
+// Usage: npm run seed -- --yes   (uses MONGODB_URL from backend/.env)
 import mongoose from "mongoose";
-import dotenv from "dotenv";
+import "../config/env.js";
+import { hashPassword } from "../services/password.service.js";
 import User from "../models/user.model.js";
 import College from "../models/college.model.js";
 import Department from "../models/department.model.js";
@@ -9,14 +12,21 @@ import SlideAudioLecture from "../models/audioLecture.model.js";
 import LiveClass from "../models/liveClass.model.js";
 import Notifications from "../models/pushSubscription.model.js";
 
-dotenv.config();
+if (!process.env.MONGODB_URL) {
+  console.error("❌ MONGODB_URL is not set in backend/.env");
+  process.exit(1);
+}
+
+if (!process.argv.includes("--yes")) {
+  const host = process.env.MONGODB_URL.replace(/\/\/[^@]*@/, "//"); // hide credentials
+  console.error(`⚠️  This DELETES all data in ${host} and replaces it with demo data.`);
+  console.error("   Re-run with --yes to continue:  npm run seed -- --yes");
+  process.exit(1);
+}
 
 const connectDB = async () => {
   try {
-    await mongoose.connect('mongodb+srv://nishithcbit_db_user:6d3VtWyllfhR5eM5@cluster0.8uadp3n.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0', {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
+    await mongoose.connect(process.env.MONGODB_URL);
     console.log("✅ MongoDB Connected Successfully");
   } catch (error) {
     console.error("❌ MongoDB connection error:", error.message);
@@ -53,7 +63,7 @@ const seedData = async () => {
       role: "Admin",
       email: "admin@techville.edu",
       fullName: "Dr. Ramesh Kumar",
-      password: "admin123",
+      password: await hashPassword("admin123"),
       isVerified: true,
       college_id: college._id,
     });
@@ -62,7 +72,7 @@ const seedData = async () => {
       role: "Teacher",
       email: "jane@techville.edu",
       fullName: "Jane Doe",
-      password: "teacher123",
+      password: await hashPassword("teacher123"),
       isVerified: true,
       college_id: college._id,
     });
@@ -71,7 +81,7 @@ const seedData = async () => {
       role: "Teacher",
       email: "rahul@techville.edu",
       fullName: "Rahul Sharma",
-      password: "teacher123",
+      password: await hashPassword("teacher123"),
       isVerified: true,
       college_id: college._id,
     });
@@ -80,7 +90,7 @@ const seedData = async () => {
       role: "Student",
       email: "student1@techville.edu",
       fullName: "Arjun Patel",
-      password: "student123",
+      password: await hashPassword("student123"),
       isVerified: true,
       college_id: college._id,
     });
@@ -89,7 +99,7 @@ const seedData = async () => {
       role: "Student",
       email: "student2@techville.edu",
       fullName: "Priya Mehta",
-      password: "student123",
+      password: await hashPassword("student123"),
       isVerified: true,
       college_id: college._id,
     });
