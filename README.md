@@ -85,6 +85,10 @@ VEDA/
 └── README.md
 ```
 
+## 🗺️ Roadmap
+
+Planned features (free AI tools, low-bandwidth improvements, account security) are designed in [docs/design.md](docs/design.md).
+
 ## 🚀 Getting Started
 
 Follow these steps to set up the project locally.
