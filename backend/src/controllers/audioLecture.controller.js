@@ -1,9 +1,10 @@
-import mongoose from "mongoose";
 import sharp from "sharp";
 import AudioLecture from "../models/audioLecture.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
 import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
 import { withAiStatus } from "../services/transcript.service.js";
+import { withProgress } from "../services/progress.service.js";
+import { isPublished } from "../services/access.service.js";
 import {
   SPEECH_AUDIO,
   transcodeSpeech,
@@ -54,9 +55,6 @@ const storeLectureAudio = async (audioFile) => {
     duration: primary.duration,
   };
 };
-
-// Students only see published lectures; older lectures have no status (= published).
-export const PUBLISHED = { status: { $nin: ["processing", "review"] } };
 
 // POST /api/lectures/upload — slides (converted to WebP) + audio.
 // Slide timings are either typed by the teacher (`timestamps`) or, with autoTiming=true,
@@ -141,28 +139,14 @@ export const uploadAudioLecture = async (req, res) => {
   }
 };
 
-// GET /api/lectures/audio — all audio lectures.
-export const getAudioLectures = async (req, res) => {
-  try {
-    const lectures = await AudioLecture.find(PUBLISHED);
-    res.status(200).json({ message: "Successfully retrieved audio lectures", data: lectures });
-  } catch (err) {
-    console.error("🔥 Fetch Error:", err);
-    res.status(500).json({ message: "Server error", error: err.message });
-  }
-};
-
-// GET /api/lectures/audio/:id — one audio lecture.
+// GET /api/lectures/audio/:id — one published audio lecture (route checks course access).
 export const getAudioLectureById = async (req, res) => {
   try {
-    const { id } = req.params;
-    if (!mongoose.Types.ObjectId.isValid(id))
-      return res.status(400).json({ message: "Invalid lecture ID" });
+    const lecture = req.lecture;
+    if (!isPublished(lecture)) return res.status(404).json({ message: "Lecture not found" });
 
-    const lecture = await AudioLecture.findOne({ _id: id, ...PUBLISHED }).lean();
-    if (!lecture) return res.status(404).json({ message: "Lecture not found" });
-
-    const [withStatus] = await withAiStatus("audio", [lecture]);
+    let [withStatus] = await withAiStatus("audio", [lecture]);
+    if (req.user.role === "Student") [withStatus] = await withProgress(req.user._id, "audio", [withStatus]);
     res.status(200).json({ message: "Successfully fetched lecture by ID", data: withStatus });
   } catch (err) {
     console.error("🔥 Fetch by ID Error:", err);

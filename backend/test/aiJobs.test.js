@@ -143,7 +143,7 @@ describe("uploads queue transcription", () => {
   });
 
   test("the lecture reports transcript status 'processing'", async () => {
-    const r = await api("GET", `/lectures/audio/${lectureId}`);
+    const r = await api("GET", `/lectures/audio/${lectureId}`, { token: await tokenFor("s@ai.io") });
     assert.equal(r.data.data.transcript.status, "processing");
   });
 });
@@ -219,7 +219,7 @@ describe("transcripts", () => {
     assert.match(text, /^WEBVTT/);
     assert.match(text, /00:00:04\.200 --> 00:00:09\.000/);
 
-    const lecture = await api("GET", `/lectures/audio/${lectureId}`);
+    const lecture = await api("GET", `/lectures/audio/${lectureId}`, { token });
     assert.deepEqual(lecture.data.data.transcript, { status: "ready", version: 1 });
   });
 

@@ -112,7 +112,7 @@ describe("A4 — upload with automatic slide timing", () => {
     const token = await tokenFor("s@n.io");
     const list = await api("GET", `/students/audiocourses/${course._id}/lectures`, { token });
     assert.equal(list.status, 404, "no published lectures in the course yet");
-    assert.equal((await api("GET", `/lectures/audio/${autoId}`)).status, 404);
+    assert.equal((await api("GET", `/lectures/audio/${autoId}`, { token })).status, 404);
   });
 
   test("after transcription the next job is slide alignment, not notes", async () => {
@@ -222,7 +222,7 @@ describe("A2 — notes", () => {
     assert.equal(r.data.sections[2].points[0], "Mitochondria = energy");
     assert.match(r.headers.get("cache-control"), /immutable/);
 
-    const lecture = await api("GET", `/lectures/audio/${autoId}`);
+    const lecture = await api("GET", `/lectures/audio/${autoId}`, { token });
     assert.deepEqual(lecture.data.data.notes, { status: "ready", version: 1 });
   });
 
