@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { BACKEND_URL as backendUrl } from "../../config";
-import { getAudioLecture, getTranscript } from "../../api/lecture.api";
+import { getAudioLecture, getTranscript, getNotes } from "../../api/lecture.api";
 import { pickAudioUrl } from "../../lib/audio";
-import { getLectureById, getStoredTranscript } from "../../lib/videoDB";
+import { getLectureById, getStoredTranscript, getStoredNotes } from "../../lib/videoDB";
 import TranscriptPanel from "../../components/student/TranscriptPanel";
+import NotesPanel from "../../components/student/NotesPanel";
 import {
   ChevronLeft,
   Loader2,
@@ -40,6 +41,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   const [lecture, setLecture] = useState(propLecture || null);
   const [transcript, setTranscript] = useState(null); // { segments } when available
   const [transcriptStatus, setTranscriptStatus] = useState("none");
+  const [notes, setNotes] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
   // ?t=<seconds> (from offline search results): jump there once the audio is ready
   const pendingSeekRef = useRef(Number(searchParams.get("t")) || 0);
@@ -74,6 +76,8 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
               setTranscript(stored);
               setTranscriptStatus("ready");
             }
+            const storedNotes = await getStoredNotes("audio", id).catch(() => null);
+            if (storedNotes?.summary) setNotes(storedNotes);
             setLoading(false);
             return;
           }
@@ -103,6 +107,11 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
               getTranscript("audio", id, fetchedLecture.transcript.version)
                 .then((res) => setTranscript(res.data))
                 .catch((e) => console.error("Transcript not loaded:", e));
+            }
+            if (fetchedLecture.notes?.status === "ready") {
+              getNotes("audio", id, fetchedLecture.notes.version)
+                .then((res) => setNotes(res.data))
+                .catch(() => {}); // hidden by the teacher, or not available
             }
           }
         } catch (err) {
@@ -311,6 +320,8 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                 </p>
               </div>
             </div>
+
+            {notes?.summary && <NotesPanel notes={notes} slideNumber={slides[currentSlideIndex]?.slideNumber} />}
 
             {transcript?.segments?.length > 0 ? (
               <TranscriptPanel segments={transcript.segments} currentTime={currentTime} onSeek={seekTo} />

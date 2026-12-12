@@ -13,3 +13,15 @@ export const getAudioLecture = (id) => api.get(`/lectures/audio/${id}`);
 export const getTranscript = (lectureType, id, version) =>
   api.get(`/lectures/${lectureType}/${id}/transcript`, { params: version ? { v: version } : {} });
 export const retryAi = (lectureType, id) => api.post(`/lectures/${lectureType}/${id}/ai/retry`, {});
+
+// Slide timing review (A4) — the lecture's teacher only
+export const getLectureReview = (id) => api.get(`/lectures/audio/${id}/review`);
+export const saveSlideTimings = (id, startTimes) => api.put(`/lectures/audio/${id}/timings`, { startTimes });
+export const publishLecture = (id) => api.post(`/lectures/audio/${id}/publish`, {});
+
+// AI notes (A2)
+export const getNotes = (lectureType, id, version) =>
+  api.get(`/lectures/${lectureType}/${id}/notes`, { params: version ? { v: version } : {} });
+export const updateNotes = (lectureType, id, notes) => api.put(`/lectures/${lectureType}/${id}/notes`, notes);
+export const setNotesHidden = (lectureType, id, hidden) =>
+  api.post(`/lectures/${lectureType}/${id}/notes/visibility`, { hidden });

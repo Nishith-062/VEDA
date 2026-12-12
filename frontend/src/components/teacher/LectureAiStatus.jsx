@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { Sparkles } from "lucide-react";
@@ -10,9 +11,17 @@ const BADGE = {
   processing: "bg-blue-100 text-blue-700",
   failed: "bg-red-100 text-red-700",
   none: "bg-gray-100 text-gray-600",
+  review: "bg-amber-100 text-amber-800",
 };
 
-// Teacher dashboard: transcript status of recent lectures, with Retry.
+const Badge = ({ kind, children }) => (
+  <span className={`text-xs px-2 py-1 rounded-full whitespace-nowrap ${BADGE[kind] || BADGE.none}`}>{children}</span>
+);
+
+const linkClass = "text-xs text-indigo-700 border border-indigo-200 rounded px-2 py-1 hover:bg-indigo-50 whitespace-nowrap";
+
+// Teacher dashboard: what the AI worker has done for recent lectures, and what needs the
+// teacher (review slide timings, retry, edit notes).
 export default function LectureAiStatus() {
   const { t } = useTranslation();
   const [lectures, setLectures] = useState(null);
@@ -46,26 +55,45 @@ export default function LectureAiStatus() {
       </h2>
       <p className="text-sm text-gray-500 mb-4">{t("aiProcessingHelp")}</p>
       <ul className="divide-y">
-        {lectures.slice(0, 10).map((l) => (
-          <li key={`${l.lectureType}-${l._id}`} className="py-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-medium text-gray-800">{l.title}</p>
-              <p className="text-xs text-gray-500">
-                {l.course_name} · {l.lectureType === "audio" ? t("audioLecture") : t("videoLecture")}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={`text-xs px-2 py-1 rounded-full ${BADGE[l.transcript?.status || "none"]}`}>
-                {t(`transcriptStatus_${l.transcript?.status || "none"}`)}
-              </span>
-              {["failed", "none"].includes(l.transcript?.status) && (
-                <button onClick={() => retry(l)} className="text-xs text-indigo-700 border border-indigo-200 rounded px-2 py-1 hover:bg-indigo-50">
-                  {l.transcript?.status === "failed" ? t("retry") : t("aiTranscribe")}
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
+        {lectures.slice(0, 10).map((l) => {
+          const transcript = l.transcript?.status || "none";
+          const notes = l.notes?.status || "none";
+          const waitingForTimings = l.lectureType === "audio" && ["processing", "review"].includes(l.status);
+          const canRetry = transcript === "failed" || notes === "failed" || (transcript === "none" && !waitingForTimings) ||
+            (transcript === "ready" && notes === "none" && !waitingForTimings);
+          return (
+            <li key={`${l.lectureType}-${l._id}`} className="py-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-medium text-gray-800">{l.title}</p>
+                <p className="text-xs text-gray-500">
+                  {l.course_name} · {l.lectureType === "audio" ? t("audioLecture") : t("videoLecture")}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {waitingForTimings && (
+                  <>
+                    <Badge kind={l.status === "review" ? "review" : "processing"}>{t(`lectureStatus_${l.status}`)}</Badge>
+                    <Link to={`/teacher/lectures/${l._id}/review`} className={linkClass}>
+                      {l.status === "review" ? t("reviewTimings") : t("enterTimingsMyself")}
+                    </Link>
+                  </>
+                )}
+                <Badge kind={transcript}>{t(`transcriptStatus_${transcript}`)}</Badge>
+                {notes !== "none" && <Badge kind={notes}>{t(`notesStatus_${notes}`)}</Badge>}
+                {notes === "ready" && (
+                  <Link to={`/teacher/lectures/${l.lectureType}/${l._id}/notes`} className={linkClass}>
+                    {t("editNotes")}
+                  </Link>
+                )}
+                {canRetry && (
+                  <button onClick={() => retry(l)} className={linkClass}>
+                    {transcript === "failed" || notes === "failed" ? t("retry") : transcript === "none" ? t("aiTranscribe") : t("aiMakeNotes")}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -5,7 +5,8 @@ const DB_NAME = "VideoDB";
 const STORE_NAME = "videos";
 const AudioLectureStore = "audiolecture";
 const TranscriptStore = "transcripts"; // id: "<audio|video>:<lectureId>"
-const DB_VERSION = 3;
+const NotesStore = "notes"; // id: "<audio|video>:<lectureId>"
+const DB_VERSION = 4;
 
 /* ---------- Open DB with Auto-Recovery ---------- */
 export async function openDB() {
@@ -33,6 +34,10 @@ export async function openDB() {
 
       if (!db.objectStoreNames.contains(TranscriptStore)) {
         db.createObjectStore(TranscriptStore, { keyPath: "id" });
+      }
+
+      if (!db.objectStoreNames.contains(NotesStore)) {
+        db.createObjectStore(NotesStore, { keyPath: "id" });
       }
     };
 
@@ -180,3 +185,13 @@ export const getStoredTranscript = (lectureType, lectureId) =>
   readStore(TranscriptStore, (store) => store.get(transcriptKey(lectureType, lectureId)));
 
 export const getAllStoredTranscripts = () => readStore(TranscriptStore, (store) => store.getAll());
+
+/* ---------- AI notes (readable offline) ---------- */
+export async function saveNotesOffline(notes) {
+  return runTransaction(NotesStore, "readwrite", (store) =>
+    store.put({ ...notes, id: transcriptKey(notes.lectureType, notes.lectureId) })
+  );
+}
+
+export const getStoredNotes = (lectureType, lectureId) =>
+  readStore(NotesStore, (store) => store.get(transcriptKey(lectureType, lectureId)));

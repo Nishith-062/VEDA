@@ -19,6 +19,8 @@ import VideoBroadcast from "../pages/teacher/VideoBroadcast";
 import SlideSyncUpload from "../pages/teacher/SlideSyncUpload";
 import ManageAudioLive from "../pages/teacher/ManageAudioLive";
 import AudioBroadcast from "../pages/teacher/AudioBroadcast";
+import LectureReview from "../pages/teacher/LectureReview";
+import LectureNotesEditor from "../pages/teacher/LectureNotesEditor";
 
 import StudentDashboard from "../pages/student/StudentDashboard";
 import LiveClasses from "../pages/student/LiveClasses";
@@ -50,6 +52,8 @@ const PROTECTED_ROUTES = [
   ["/teacher/slideaudio", "Teacher", <SlideSyncUpload />],
   ["/teacher/class/:id/Slidebroadcast", "Teacher", <AudioBroadcast />],
   ["/teacher/slide-audiolive", "Teacher", <ManageAudioLive />],
+  ["/teacher/lectures/:id/review", "Teacher", <LectureReview />],
+  ["/teacher/lectures/:lectureType/:id/notes", "Teacher", <LectureNotesEditor />],
 
   // Admin
   ["/admin", "Admin", <AdminDashboard />],

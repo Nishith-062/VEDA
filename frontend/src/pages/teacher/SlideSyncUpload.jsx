@@ -19,6 +19,7 @@ export default function SlideSyncUpload() {
   const [loading, setLoading] = useState(false);
   const coursePicker = useCoursePicker();
   const [language, setLanguage] = useState("auto");
+  const [autoTiming, setAutoTiming] = useState(true);
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -30,19 +31,21 @@ export default function SlideSyncUpload() {
 
     setLoading(true);
 
-    let parsedTimestamps;
-    try {
-      parsedTimestamps = JSON.parse(timestamps);
-      if (!Array.isArray(parsedTimestamps)) {
-        throw new Error("Timestamps must be an array");
+    let parsedTimestamps = [];
+    if (!autoTiming) {
+      try {
+        parsedTimestamps = JSON.parse(timestamps);
+        if (!Array.isArray(parsedTimestamps)) {
+          throw new Error("Timestamps must be an array");
+        }
+      } catch {
+        toast.error(
+          t("invalidTimestamps") ||
+            "Invalid timestamps format! Example: [0, 11, '1:08', '1:25']"
+        );
+        setLoading(false);
+        return;
       }
-    } catch (err) {
-      toast.error(
-        t("invalidTimestamps") ||
-          "Invalid timestamps format! Example: [0, 11, '1:08', '1:25']"
-      );
-      setLoading(false);
-      return;
     }
 
     const formData = new FormData();
@@ -51,11 +54,12 @@ export default function SlideSyncUpload() {
     formData.append("language", language);
     formData.append("audio", audio);
     slides.forEach((file) => formData.append("slides", file));
-    formData.append("timestamps", JSON.stringify(parsedTimestamps));
+    formData.append("autoTiming", String(autoTiming));
+    if (!autoTiming) formData.append("timestamps", JSON.stringify(parsedTimestamps));
 
     try {
       await uploadAudioLecture(formData);
-      toast.success(t("uploadSuccess"));
+      toast.success(autoTiming ? t("uploadSuccessAutoTiming") : t("uploadSuccess"));
       setTitle("");
       setAudio(null);
       setSlides([]);
@@ -147,19 +151,36 @@ export default function SlideSyncUpload() {
             </div>
           </div>
 
-          {/* Timestamps */}
-          <div>
-            <label className="block mb-2 font-medium text-gray-700">
-              {t("timestamps") || "Timestamps"}
+          {/* Slide timing */}
+          <fieldset className="space-y-2">
+            <legend className="mb-2 font-medium text-gray-700">{t("slideTiming")}</legend>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="radio" name="timing" checked={autoTiming} onChange={() => setAutoTiming(true)} className="mt-1" />
+              <span>
+                <span className="font-medium">{t("timingAuto")}</span>
+                <span className="block text-sm text-gray-500">{t("timingAutoHelp")}</span>
+              </span>
             </label>
-            <textarea
-              placeholder='e.g. [0, 11, "1:08", "1:25"]'
-              value={timestamps}
-              onChange={(e) => setTimestamps(e.target.value)}
-              className="w-full px-4 py-2 border rounded-lg"
-              required
-            />
-          </div>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input type="radio" name="timing" checked={!autoTiming} onChange={() => setAutoTiming(false)} className="mt-1" />
+              <span className="font-medium">{t("timingManual")}</span>
+            </label>
+          </fieldset>
+
+          {!autoTiming && (
+            <div>
+              <label className="block mb-2 font-medium text-gray-700">
+                {t("timestamps") || "Timestamps"}
+              </label>
+              <textarea
+                placeholder='e.g. [0, 11, "1:08", "1:25"]'
+                value={timestamps}
+                onChange={(e) => setTimestamps(e.target.value)}
+                className="w-full px-4 py-2 border rounded-lg"
+                required
+              />
+            </div>
+          )}
 
           {/* Upload Button */}
           <button
