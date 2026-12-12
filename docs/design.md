@@ -34,7 +34,7 @@ All AI runs on a separate **AI worker** that uses free, open-source tools (whisp
 - Real-time AI (live chat assistants, live captions) — needs an always-on model we can't run for free.
 - Running AI models on student devices — model downloads are far too large for 2G.
 - Regional languages beyond Hindi and English — the design allows adding them later (§10).
-- Quizzes, progress tracking, assignments, attendance — designed later; see backlog (§11).
+- Quizzes, progress tracking, assignments, attendance — designed later; see backlog (§11). Quizzes and progress tracking are now designed in [design-learning-loop.md](design-learning-loop.md).
 
 ---
 
@@ -680,6 +680,8 @@ Each phase ships on its own branch and is usable on its own.
 ---
 
 ## 11. Backlog (designed later)
+
+A5, C6, A8 and L2 are now designed in [design-learning-loop.md](design-learning-loop.md) (Phases 5–8), together with course access checks (S1) and an in-app video page (V1).
 
 | ID | Feature | Notes |
 |---|---|---|
