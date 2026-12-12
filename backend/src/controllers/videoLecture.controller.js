@@ -3,6 +3,8 @@ import fs from "fs";
 import Lecture from "../models/videoLecture.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
 import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
+import { withAiStatus } from "../services/transcript.service.js";
+import { withProgress } from "../services/progress.service.js";
 import { compressVideo, uploadFileToCloudinary, removeFiles } from "../services/media.service.js";
 import { UPLOAD_DIR } from "../middleware/upload.middleware.js";
 
@@ -55,12 +57,14 @@ export const uploadVideoLecture = async (req, res) => {
   }
 };
 
-// GET /api/lectures — all video lectures.
-export const getVideoLectures = async (req, res) => {
+// GET /api/lectures/video/:id — one video lecture (route checks course access).
+export const getVideoLectureById = async (req, res) => {
   try {
-    const videos = await Lecture.find();
-    res.status(200).json({ success: true, data: videos });
+    const { _id, title, url, duration, course_id, course_name, createdAt } = req.lecture;
+    let [lecture] = await withAiStatus("video", [{ _id, title, url, duration, course_id, course_name, createdAt }]);
+    if (req.user.role === "Student") [lecture] = await withProgress(req.user._id, "video", [lecture]);
+    res.status(200).json({ data: lecture });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ message: err.message });
   }
 };

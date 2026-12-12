@@ -1,14 +1,18 @@
 import { BookOpen, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 export default function CourseCard({
   title,
   description,
   instructor,
   courseId,
+  progress, // { done, total } — lectures completed (C6)
 }){
 
 const navigate=useNavigate()
+const { t } = useTranslation();
+const share = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
 
   return (
@@ -33,6 +37,16 @@ const navigate=useNavigate()
         <User className="w-4 h-4 mr-2 text-gray-500" />
         <span>{instructor}</span>
       </div>
+
+      {/* Lectures completed */}
+      {progress?.total > 0 && (
+        <div className="mb-4" data-testid="course-progress">
+          <p className="text-xs text-gray-600 mb-1">{t("lecturesDone", { done: progress.done, total: progress.total })}</p>
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div className="h-full bg-green-500" style={{ width: `${share}%` }} />
+          </div>
+        </div>
+      )}
 
       {/* Button */}
       <button

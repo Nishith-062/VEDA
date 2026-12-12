@@ -259,5 +259,15 @@
   "hideNotesFromStudents": "Hide notes from students",
   "notesHiddenBanner": "Students can't see these notes.",
   "notesHiddenNow": "Notes hidden from students.",
-  "notesVisibleNow": "Students can see the notes again."
+  "notesVisibleNow": "Students can see the notes again.",
+  "continueFrom": "Continue from {{time}}?",
+  "continue": "Continue",
+  "startOver": "Start over",
+  "continueLecture": "Continue where you left off",
+  "lecturesDone": "{{done}} of {{total}} lectures done",
+  "completed": "Completed",
+  "percentHeard": "{{p}}% heard",
+  "notesForThisPart": "Notes for this part",
+  "captions": "Captions",
+  "videoNotAvailable": "This video isn't downloaded and couldn't be loaded. Check your connection and try again."
 }

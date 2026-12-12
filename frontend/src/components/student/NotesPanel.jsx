@@ -1,10 +1,17 @@
 import { useTranslation } from "react-i18next";
 import { NotebookPen } from "lucide-react";
 
-// AI notes under the audio player: summary, key points, and notes for the slide on screen.
-export default function NotesPanel({ notes, slideNumber }) {
+// The notes section for what's playing: by slide (audio lectures) or by time (video parts).
+const currentSection = (sections = [], slideNumber, currentTime) => {
+  if (slideNumber != null) return sections.find((s) => s.slideNumber === slideNumber);
+  if (currentTime == null) return undefined;
+  return sections.filter((s) => (s.startTime ?? 0) <= currentTime).at(-1);
+};
+
+// AI notes next to a player: summary, key points, and notes for the slide or part playing now.
+export default function NotesPanel({ notes, slideNumber, currentTime }) {
   const { t } = useTranslation();
-  const forSlide = notes.sections?.find((s) => s.slideNumber === slideNumber)?.points || [];
+  const forSlide = currentSection(notes.sections, slideNumber, currentTime)?.points || [];
 
   return (
     <div className="bg-white rounded-xl shadow-xl p-6 border border-gray-200 text-sm">
@@ -15,7 +22,9 @@ export default function NotesPanel({ notes, slideNumber }) {
 
       {forSlide.length > 0 && (
         <section className="mb-4">
-          <h3 className="font-medium text-gray-700 mb-1">{t("notesForThisSlide", { n: slideNumber })}</h3>
+          <h3 className="font-medium text-gray-700 mb-1">
+            {slideNumber != null ? t("notesForThisSlide", { n: slideNumber }) : t("notesForThisPart")}
+          </h3>
           <ul className="list-disc pl-5 space-y-1 text-gray-800">
             {forSlide.map((p, i) => <li key={i}>{p}</li>)}
           </ul>

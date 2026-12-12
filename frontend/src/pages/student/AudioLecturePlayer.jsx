@@ -7,6 +7,8 @@ import { pickAudioUrl } from "../../lib/audio";
 import { getLectureById, getStoredTranscript, getStoredNotes } from "../../lib/videoDB";
 import TranscriptPanel from "../../components/student/TranscriptPanel";
 import NotesPanel from "../../components/student/NotesPanel";
+import ResumeBanner from "../../components/student/ResumeBanner";
+import useLectureProgress from "../../hooks/useLectureProgress";
 import {
   ChevronLeft,
   Loader2,
@@ -52,6 +54,16 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   const slideContainerRef = useRef(null);
 
   const slides = lecture?.slides || [];
+
+  // C6 — progress and "continue from…" (waits for the lecture, so the server's position is known)
+  const { resumeAt, dismissResume, handlers: progress } = useLectureProgress({
+    lectureType: "audio",
+    lectureId: lecture ? id : null,
+    courseId: lecture?.course_id,
+    title: lecture?.title,
+    serverProgress: lecture?.progress,
+    skipResume: Number(searchParams.get("t")) > 0,
+  });
 
   // 🔥 Try Offline First → Fallback to Online
   useEffect(() => {
@@ -158,8 +170,9 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   };
 
   // --- Audio time to slide sync ---
-  const handleTimeUpdate = () => {
+  const handleTimeUpdate = (event) => {
     if (!audioRef.current) return;
+    progress.onTimeUpdate(event);
     const currentTime = audioRef.current.currentTime;
     setCurrentTime(currentTime);
     if (slides.length === 0) return;
@@ -294,6 +307,17 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                 Audio Player
               </SectionTitle>
 
+              {resumeAt != null && (
+                <ResumeBanner
+                  seconds={resumeAt}
+                  onResume={() => {
+                    seekTo(resumeAt);
+                    dismissResume();
+                  }}
+                  onDismiss={dismissResume}
+                />
+              )}
+
               {lecture.audio ? (
                 <audio
                   ref={audioRef}
@@ -302,6 +326,9 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
                   className="w-full mt-4 rounded-lg"
                   onTimeUpdate={handleTimeUpdate}
                   onLoadedMetadata={handleLoadedMetadata}
+                  onSeeking={progress.onSeeking}
+                  onPause={progress.onPause}
+                  onEnded={progress.onEnded}
                 />
               ) : (
                 <p className="text-gray-500 text-center py-4">

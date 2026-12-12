@@ -1,4 +1,5 @@
 import toast from "react-hot-toast";
+import { mergeRecords } from "./progress.js";
 
 // lib/videoDB.js
 const DB_NAME = "VideoDB";
@@ -6,7 +7,10 @@ const STORE_NAME = "videos";
 const AudioLectureStore = "audiolecture";
 const TranscriptStore = "transcripts"; // id: "<audio|video>:<lectureId>"
 const NotesStore = "notes"; // id: "<audio|video>:<lectureId>"
-const DB_VERSION = 4;
+const ProgressStore = "progress"; // id: "<audio|video>:<lectureId>" (C6)
+const OutboxStore = "outbox"; // quiz attempts waiting to sync (A5, Phase 7)
+const QuizStore = "quizzes"; // id: "<audio|video>:<lectureId>" (A5, Phase 7)
+const DB_VERSION = 5;
 
 /* ---------- Open DB with Auto-Recovery ---------- */
 export async function openDB() {
@@ -36,8 +40,8 @@ export async function openDB() {
         db.createObjectStore(TranscriptStore, { keyPath: "id" });
       }
 
-      if (!db.objectStoreNames.contains(NotesStore)) {
-        db.createObjectStore(NotesStore, { keyPath: "id" });
+      for (const name of [NotesStore, ProgressStore, OutboxStore, QuizStore]) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
       }
     };
 
@@ -195,3 +199,49 @@ export async function saveNotesOffline(notes) {
 
 export const getStoredNotes = (lectureType, lectureId) =>
   readStore(NotesStore, (store) => store.get(transcriptKey(lectureType, lectureId)));
+
+export const getVideoById = (id) => readStore(STORE_NAME, (store) => store.get(id));
+
+// Downloads saved by older versions may hold the media as a data: URL or raw bytes.
+export function toBlob(stored, type = "video/mp4") {
+  if (!stored) return null;
+  if (stored instanceof Blob) return stored;
+  if (typeof stored === "string" && stored.startsWith("data:")) {
+    const [header, body] = stored.split(",");
+    const mime = header.match(/:(.*?);/)?.[1];
+    const raw = atob(body);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new Blob([bytes], { type: mime || type });
+  }
+  if (stored instanceof ArrayBuffer) return new Blob([stored], { type });
+  if (ArrayBuffer.isView(stored)) return new Blob([stored], { type });
+  return null;
+}
+
+/* ---------- Lecture progress (C6) ---------- */
+export const getProgress = (lectureType, lectureId) =>
+  readStore(ProgressStore, (store) => store.get(transcriptKey(lectureType, lectureId)));
+
+export const getAllProgress = () => readStore(ProgressStore, (store) => store.getAll());
+
+// Read-modify-write in one transaction, so the player and the sync never overwrite each other.
+// `change(current | undefined)` returns the record to store.
+export async function updateProgress(id, change) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ProgressStore, "readwrite");
+    const store = tx.objectStore(ProgressStore);
+    let result;
+    const request = store.get(id);
+    request.onsuccess = () => {
+      result = change(request.result);
+      store.put(result);
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// Merges a record from the player into what is stored (OR heard, latest position).
+export const saveProgress = (record) => updateProgress(record.id, (current) => mergeRecords(current, record));

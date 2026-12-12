@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed — not started |
+| **Status** | Phase 5 implemented (`feature/progress-tracking`): S1, C6, V1. Phases 6–8 not started |
 | **Date** | 2026-12-12 |
 | **Scope** | S1, C6, V1, L2, A5, A8 (from the backlog in [design.md §11](design.md#11-backlog-designed-later)) |
 | **Builds on** | [design.md](design.md) Phases 1–4: AI worker, transcripts (A1), notes (A2), slide timing (A4), IndexedDB offline store |
@@ -85,7 +85,7 @@ sequenceDiagram
   P->>I: record heard buckets, position, attempts (always)
   Note over S: triggers: app start, "online" event,<br/>every 2 min while playing online,<br/>pause / ended, page hidden (keepalive)
   S->>I: read dirty progress + outbox attempts
-  S->>B: POST /api/student/sync (≤ 50 items)
+  S->>B: POST /api/students/sync (≤ 50 items)
   B->>B: merge progress, grade + store attempts (idempotent)
   B-->>S: merged progress, attempt receipts
   S->>I: store merged state, clear sent attempts
@@ -101,7 +101,7 @@ sequenceDiagram
 
 So a student can study on two phones, sync twice after a timeout, or come online after a week, and the result is still correct.
 
-**Triggers.** The in-page triggers in the diagram always work. Where the browser supports **Background Sync** (Chrome on Android), the service worker also registers a `veda-sync` tag and sends the same request from the worker using the session cookie. This is an extra, not something the design depends on.
+**Triggers.** The in-page triggers in the diagram always work. Where the browser supports **Background Sync** (Chrome on Android), the service worker also registers a `veda-sync` tag and sends the same request from the worker using the session cookie. This is an extra, not something the design depends on. *(Phase 5 ships the in-page triggers and the page-hide `keepalive` request only; Background Sync is left for later.)*
 
 **Failure handling.**
 - A sync that fails (offline, timeout, or the Render instance waking up) keeps the data marked dirty and retries with backoff: 30 s, 2 min, 10 min.
@@ -218,7 +218,7 @@ Per student, per lecture:
 #### Sync API
 
 ```
-POST /api/student/sync
+POST /api/students/sync
 {
   progress: [{ lectureType, lectureId, duration, heard: "<base64>", lastPosition, positionAt, completed?: "text" }],
   attempts: [ ... ]   // A5; empty until Phase 7
@@ -239,6 +239,18 @@ POST /api/student/sync
 - On each course card: "4 of 10 lectures done".
 - On the dashboard: **"Continue: <lecture> — 12:40"**, the most recently played incomplete lecture, taken from IndexedDB (works offline).
 
+**Implementation notes (Phase 5)**
+- Device records carry the student's `userId`, and only the logged-in student's records are synced or shown, so two students sharing a phone never mix up their progress.
+- The player saves to IndexedDB at most every 10 s, and immediately on pause, end and leaving the page. Saves and sync replies are merged in one IndexedDB transaction, so neither overwrites the other.
+- The page-hide request is sent from a list kept in memory, because there may be no time left for an IndexedDB read. Records stay "unsent" until a normal sync confirms them.
+- The server uses the lecture's own `duration` when it knows it. A duration sent by the phone is only used for lectures that don't have one, so a forged short duration can't complete a lecture.
+- Two devices syncing the same lecture at the same moment are handled with a revision number on each record (read, merge, write if unchanged, else retry).
+- IndexedDB v5 also creates the empty `outbox` and `quizzes` stores for Phase 7, to avoid another version upgrade later.
+- The student lecture list endpoints are now **Student-only**; only the student pages call them.
+- Course cards show "N of M lectures done" from a `progress: { done, total }` field added to `GET /api/students/courses`. Lectures still in review don't count.
+- Fixed while here: downloaded videos were saved with random ids (the page read `video.id`, but the API sends `_id`), so their transcript and notes never matched. New downloads use the lecture id. Older downloads still play.
+- Verified end-to-end in Chrome: a lecture downloaded and played in airplane mode was recorded on the phone and reached the server as completed when the connection came back (26/26 checks).
+
 **Acceptance criteria**
 - Listening offline for 10 minutes, then going online, shows ~10 minutes heard on the server within one sync.
 - Skipping to the end does **not** mark a lecture complete.
@@ -253,7 +265,8 @@ POST /api/student/sync
 
 **Design**
 - New route `/student/video/:id` with a native `<video preload="metadata">`. There's no player library.
-- It reuses the existing `TranscriptPanel`, `NotesPanel` and the progress hooks from C6. Captions come from the existing `GET /api/lectures/video/:id/transcript?format=vtt` as a `<track>`, and only when a transcript exists.
+- It reuses the existing `TranscriptPanel`, `NotesPanel` and the progress hooks from C6. Captions are a `<track>`, shown only when a transcript exists. *(Phase 5: the captions file is built on the phone from the transcript the page already has, instead of fetching `?format=vtt`. That saves a download, works offline, and avoids sending login cookies to a cross-site caption request.)*
+- Notes follow the video by time: the panel shows the notes section whose `startTime` was passed most recently.
 - Downloaded videos play on the same page from the IndexedDB blob, so online and offline viewing behave the same.
 - The "Watch" button on `CourseLectures` links here instead of opening a new tab.
 
@@ -370,7 +383,7 @@ Grading uses the `quiz_versions` snapshot for the attempt's `version`, so editin
 | `POST /api/lectures/:type/:id/quiz/publish` | owning teacher | Draft → new published version + snapshot |
 | `POST /api/lectures/:type/:id/quiz/visibility` | owning teacher | Hide or show |
 | `POST /api/lectures/:type/:id/quiz/generate` | owning teacher | Queue a new AI draft |
-| `POST /api/student/sync` → `attempts` | student | `[{ attemptId, lectureType, lectureId, version, answers, startedAt, finishedAt }]` → receipts `[{ attemptId, status: "saved" \| "duplicate" \| "rejected", score, total }]` |
+| `POST /api/students/sync` → `attempts` | student | `[{ attemptId, lectureType, lectureId, version, answers, startedAt, finishedAt }]` → receipts `[{ attemptId, status: "saved" \| "duplicate" \| "rejected", score, total }]` |
 
 Lecture list responses gain `quiz: { status, version, questions }`, which lets the UI show "Practice quiz (8)" and download it with the lecture.
 
@@ -439,7 +452,7 @@ Both responses are ≤ 30 KB, gzipped by the existing `compression` middleware.
 | `GET /api/lectures`, `GET /api/lectures/audio` | — (removed) | S1 |
 | `GET /api/lectures/audio/:id`, transcript, notes | course member (was: anyone or any login) | S1 |
 | Student lecture lists | course member; responses gain `progress` and `quiz` | S1, C6, A5 |
-| `POST /api/student/sync` | Student | C6, A5 |
+| `POST /api/students/sync` | Student | C6, A5 |
 | `GET /api/lectures/:type/:id/quiz` | course member | A5 |
 | `GET`/`PUT .../quiz/draft`, `POST .../quiz/publish`, `.../quiz/visibility`, `.../quiz/generate` | owning Teacher | A5 |
 | `GET /api/teacher/courses/:courseId/insights`, `GET /api/teacher/lectures/:type/:id/insights` | owning Teacher | A8 |
@@ -491,9 +504,10 @@ L2 comes before quizzes because it is small, helps the students with the worst c
 | More worker time per lecture | Notes and quizzes arrive later | Quiz drafts run last in the chain and are small (≤ 10 model calls); teacher can still write a quiz by hand |
 | Department ≠ class (e.g. electives shared across departments) | Wrong student list in insights | Accepted for now; a later batch can add explicit enrolment without changing the progress data |
 
-### Open questions
-1. **Named progress for teachers.** This design shows teachers each student's progress by name, as most college LMSs do. Is that acceptable, or should insights be anonymous totals only?
-2. **Completion threshold.** Is 90% heard the right bar for "completed"?
-3. **Which score counts.** First attempt (proposed, most honest) or best attempt?
-4. **Automatic quiz drafts.** Should every lecture get one automatically (proposed), or only when the teacher clicks "Make a quiz", to save worker time?
-5. **Electives.** Do students take courses outside their own department? If yes, explicit enrolment moves up in priority.
+### Decisions (2026-12-12)
+The proposals were accepted:
+1. **Named progress for teachers:** yes. Teachers see each student's progress by name, for their own courses only.
+2. **Completion threshold:** 90% heard.
+3. **Which score counts:** the first attempt in insights; students see their best.
+4. **Automatic quiz drafts:** yes, after notes are generated.
+5. **Electives:** department = class list for now. Explicit enrolment moves up if students take courses outside their department.

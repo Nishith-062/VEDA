@@ -259,5 +259,15 @@
   "hideNotesFromStudents": "छात्रों से नोट्स छिपाएँ",
   "notesHiddenBanner": "छात्र ये नोट्स नहीं देख सकते।",
   "notesHiddenNow": "नोट्स छात्रों से छिपा दिए गए।",
-  "notesVisibleNow": "छात्र फिर से नोट्स देख सकते हैं।"
+  "notesVisibleNow": "छात्र फिर से नोट्स देख सकते हैं।",
+  "continueFrom": "{{time}} से आगे जारी रखें?",
+  "continue": "जारी रखें",
+  "startOver": "शुरू से",
+  "continueLecture": "जहाँ छोड़ा था, वहीं से जारी रखें",
+  "lecturesDone": "{{total}} में से {{done}} लेक्चर पूरे",
+  "completed": "पूरा हुआ",
+  "percentHeard": "{{p}}% सुना",
+  "notesForThisPart": "इस भाग के नोट्स",
+  "captions": "कैप्शन",
+  "videoNotAvailable": "यह वीडियो डाउनलोड नहीं है और लोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।"
 }
