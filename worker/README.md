@@ -5,6 +5,8 @@ Runs VEDA's AI jobs on a computer you control, with free, open-source tools — 
 | Job | What it does | Tool |
 |---|---|---|
 | `transcribe` | Lecture audio/video → timestamped transcript (Hindi, English, …) | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
+| `align_slides` | Slides + transcript → when each slide starts (teacher reviews before publishing) | [tesseract.js](https://github.com/naptha/tesseract.js) OCR (bundled) + matching, no AI model |
+| `generate_notes` | Transcript → summary, key points, notes per slide | [Ollama](https://ollama.com) with a small open model |
 | `transcode_audio` | Older lectures' audio → small Opus speech audio (≈ 10 MB/hour) | ffmpeg (bundled) |
 
 The worker only makes **outgoing** HTTPS requests to the backend, so it works behind a home or college network with no port forwarding. Jobs wait in the backend's queue while the worker is off; switch it on whenever you can (a few hours a day is fine). See [`docs/design.md`](../docs/design.md) §5.2 for the design.
@@ -12,7 +14,7 @@ The worker only makes **outgoing** HTTPS requests to the backend, so it works be
 ## Requirements
 
 - **Node.js 22+**
-- **RAM:** 8 GB minimum (with the `small` model); 16 GB for `medium`
+- **RAM:** 8 GB minimum (whisper `small` + a 3B language model, run one at a time); 16 GB for `medium` / 7B models
 - A few GB of disk for models and temporary files
 
 ## 1. Install
@@ -51,19 +53,33 @@ mkdir -p models
 curl -L -o models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
 ```
 
-## 4. Configure `.env`
+## 4. Install Ollama (for AI notes)
+
+Download Ollama from [ollama.com](https://ollama.com) (free, Windows/Linux/macOS), then pull a small instruction model:
+
+```bash
+ollama pull qwen2.5:3b      # 8 GB RAM. With 16 GB RAM, a 7B model writes better notes (e.g. qwen2.5:7b)
+```
+
+Choose the model with the benchmark (below) on your own lectures — especially for Hindi, where small models vary a lot.
+If Ollama isn't running, the worker still does everything else and simply skips notes.
+
+Slide OCR needs no install: English + Hindi language data (~15 MB) is downloaded once on first use.
+
+## 5. Configure `.env`
 
 ```ini
 BACKEND_URL=https://veda-bj5v.onrender.com     # your backend, no trailing slash
 WORKER_TOKEN=<same value as WORKER_TOKEN in backend/.env>
 WHISPER_BIN=./bin/Release/whisper-cli.exe     # Linux: ./whisper.cpp/build/bin/whisper-cli
 WHISPER_MODEL=./models/ggml-small.bin
+OLLAMA_MODEL=qwen2.5:3b                       # the model you pulled; leave out generate_notes from JOB_TYPES to skip notes
 ```
 
 On the backend, set `WORKER_TOKEN` to the same long random string (generate one with
 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Without it the worker API is off.
 
-## 5. Run
+## 6. Run
 
 ```bash
 npm start      # keeps running; checks for work every 30 s, backing off to 5 min when idle. Ctrl+C to stop.
@@ -76,7 +92,11 @@ Output looks like:
 VEDA worker "lab-pc-1" → https://veda-bj5v.onrender.com  [transcribe, transcode_audio]
 ▶ transcribe for audio lecture 6b1a… (attempt 1)
 ✔ transcribe done in 412s
+▶ align_slides for audio lecture 6b1a… (attempt 1)
+✔ align_slides done in 9s
 ```
+
+The order for an audio lecture uploaded with **automatic slide timing**: `transcribe` → `align_slides` → the teacher reviews and publishes → `generate_notes`. With manual timings (and for videos): `transcribe` → `generate_notes`.
 
 To process lectures uploaded **before** the worker existed, run this once on the backend:
 
@@ -117,6 +137,8 @@ It prints how long each took versus its length (real-time factor) and writes the
 | `WORKER_TOKEN was rejected` | Token differs from the backend's `WORKER_TOKEN` |
 | `The AI worker API is disabled` | Set `WORKER_TOKEN` on the backend and redeploy |
 | `Backend not reachable` | Free hosting may be asleep; the worker retries automatically |
+| `Ollama is not reachable … skipping notes jobs` | Start Ollama (it runs in the background after install) or check `OLLAMA_URL` |
+| `Ollama has no model …` | Run `ollama pull <OLLAMA_MODEL>` |
 | Slow transcription | Use a smaller model, or set `WHISPER_THREADS` to your CPU core count |
 
 ## Tests

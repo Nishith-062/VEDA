@@ -83,7 +83,7 @@ test("sends heartbeats while a long job runs; a lost lease aborts it without rep
 });
 
 test("an unknown job type is failed permanently", async () => {
-  const api = fakeApi(job("generate_notes"));
-  await runOneJob({ api, config: { ...config, jobTypes: ["generate_notes"] }, tools: fakeTools(), log: quiet });
+  const api = fakeApi(job("made_up_type"));
+  await runOneJob({ api, config: { ...config, jobTypes: ["made_up_type"] }, tools: fakeTools(), log: quiet });
   assert.equal(api.calls.find((c) => c[0] === "fail")[3], false);
 });

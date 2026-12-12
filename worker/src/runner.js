@@ -2,16 +2,22 @@ import fs from "node:fs";
 import path from "node:path";
 import transcribe from "./jobs/transcribe.js";
 import transcodeAudio from "./jobs/transcodeAudio.js";
+import alignSlides from "./jobs/alignSlides.js";
+import generateNotes from "./jobs/generateNotes.js";
 import { download } from "./tools/download.js";
-import { toWhisperWav, toSpeechOpus } from "./tools/ffmpeg.js";
+import { toWhisperWav, toSpeechOpus, toPng } from "./tools/ffmpeg.js";
 import { transcribeWav } from "./tools/whisper.js";
+import { readSlideText } from "./tools/ocr.js";
+import { chatJson } from "./tools/ollama.js";
 
 export const JOBS = {
   transcribe,
   transcode_audio: transcodeAudio,
+  align_slides: alignSlides,
+  generate_notes: generateNotes,
 };
 
-export const realTools = { download, toWhisperWav, toSpeechOpus, transcribeWav };
+export const realTools = { download, toWhisperWav, toSpeechOpus, toPng, transcribeWav, readSlideText, chatJson };
 
 // Claims one job and runs it to the end. Returns false when the queue had nothing for us.
 // While the job runs, a heartbeat keeps its lease; if the backend says the lease is lost,
