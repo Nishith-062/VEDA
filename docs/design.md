@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 1 implemented (`feature/phase1-accounts`); Phase 2 implemented (`feature/phase2-platform`); Phase 3 implemented (`feature/ai-transcripts-offline-search`) except the real-lecture benchmark; Phase 4 not started |
+| **Status** | Phase 1 implemented (`feature/phase1-accounts`); Phase 2 implemented (`feature/phase2-platform`); Phase 3 implemented (`feature/ai-transcripts-offline-search`); Phase 4 implemented (`feature/ai-slide-timing-notes`). Open: real-lecture benchmarks (Hindi, LLM notes quality) |
 | **Date** | 2026-12-10 |
 | **Scope** | F1, F2, C1, C2, L1, A1, A2, A3, A4 (backlog listed in §11) |
 | **Hard constraints** | ₹0 running cost · works on 2G · offline-first |
@@ -532,6 +532,13 @@ slides: [{ slideNumber, slideUrl, startTime, suggestedStartTime, confidence }],
 
 **Evaluation.** Existing lectures already have teacher-entered timings — that is free ground truth. Target: **median error ≤ 10 s** per slide, and ≥ 80% of slides within 20 s, on the benchmark set.
 
+**Implementation notes (Phase 4)**
+- OCR uses **tesseract.js** (Tesseract compiled to WebAssembly) instead of the Tesseract program: nothing to install on the worker machine or Colab; English + Hindi data (~15 MB) is cached on first use. Slides are converted WebP → PNG with the bundled ffmpeg first.
+- Similarity uses each segment's own words, smoothed with its neighbours (25%) — comparing ±15 s of context blurred the boundaries in testing.
+- Until the AI suggests timings, the upload stores evenly spaced provisional timings, so a teacher can open the review screen and publish without waiting for the worker.
+- Notes (A2) are generated **after publishing**, so they are grouped by the final slide timings; queued slide suggestions are cancelled on publish, and a late suggestion never changes a published lecture.
+- First measurement: on a synthetic 3-slide lecture (TTS narration, rendered slides) every suggested slide start was within **0.7 s** of the true slide change — see [benchmarks.md](benchmarks.md).
+
 **Acceptance criteria**
 - A teacher can publish a lecture without typing any timestamps.
 - Students never see a lecture in `processing` or `review`.
@@ -558,7 +565,7 @@ slides: [{ slideNumber, slideUrl, startTime, suggestedStartTime, confidence }],
     lectureType, lectureId, version, language, model,
     summary: String,
     keyPoints: [String],
-    slideNotes: [{ slideNumber: Number, points: [String] }],
+    sections: [{ slideNumber, startTime, points: [String] }], // per slide (audio) or per ~1,500-word part (video)
     hidden: Boolean,          // teacher can hide
     editedByTeacher: Boolean,
     createdAt: Date
@@ -569,6 +576,13 @@ slides: [{ slideNumber, slideUrl, startTime, suggestedStartTime, confidence }],
 - **UI:** **Notes** tab in the player (summary, key points, notes for the current slide); included in offline downloads.
 
 **Risk:** small models write weaker Hindi. Phase 4 benchmark decides between generating Hindi directly or English-only notes for Hindi lectures until a better free model is available.
+
+**Implementation notes (Phase 4)**
+- Stored as `sections` (not `slideNotes`) so video lectures can use time-based parts with the same shape.
+- The worker skips the model for slides with fewer than 8 spoken words, and skips notes jobs entirely (with a warning) when Ollama or the configured model isn't available.
+- Teachers edit notes at `/teacher/lectures/:type/:id/notes`; edited notes are never overwritten by regeneration. Hiding bumps the version so students' cached copies refresh.
+- Notes are saved with offline downloads (IndexedDB v4, `notes` store).
+- Verified end-to-end with a stand-in that implements Ollama's API; **notes quality with a real model is not yet measured** (see benchmarks.md).
 
 **Acceptance criteria**
 - Notes are ≤ 10 KB and available offline.

@@ -164,7 +164,7 @@ npm run migrate
 
 ### AI worker (transcripts)
 
-Lecture transcripts and offline transcript search come from a separate **AI worker** that runs free, open-source tools (whisper.cpp) on any computer you have, or a free Google Colab session. Set `WORKER_TOKEN` in `backend/.env`, then follow [worker/README.md](worker/README.md). Queue older lectures with `npm run ai:backfill` in `backend`.
+Lecture transcripts, offline transcript search, automatic slide timing and AI notes come from a separate **AI worker** that runs free, open-source tools (whisper.cpp, tesseract.js, Ollama) on any computer you have, or a free Google Colab session. Set `WORKER_TOKEN` in `backend/.env`, then follow [worker/README.md](worker/README.md). Queue older lectures with `npm run ai:backfill` in `backend`.
 
 ### Tests
 
