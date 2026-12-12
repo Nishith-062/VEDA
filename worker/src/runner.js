@@ -4,6 +4,7 @@ import transcribe from "./jobs/transcribe.js";
 import transcodeAudio from "./jobs/transcodeAudio.js";
 import alignSlides from "./jobs/alignSlides.js";
 import generateNotes from "./jobs/generateNotes.js";
+import generateQuiz from "./jobs/generateQuiz.js";
 import { download } from "./tools/download.js";
 import { toWhisperWav, toSpeechOpus, toPng } from "./tools/ffmpeg.js";
 import { transcribeWav } from "./tools/whisper.js";
@@ -15,6 +16,7 @@ export const JOBS = {
   transcode_audio: transcodeAudio,
   align_slides: alignSlides,
   generate_notes: generateNotes,
+  generate_quiz: generateQuiz,
 };
 
 export const realTools = { download, toWhisperWav, toSpeechOpus, toPng, transcribeWav, readSlideText, chatJson };

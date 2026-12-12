@@ -1,4 +1,4 @@
-import { loadConfig } from "./config.js";
+import { loadConfig, LLM_JOBS } from "./config.js";
 import { createApi } from "./api.js";
 import { runOneJob } from "./runner.js";
 import { pingOllama } from "./tools/ollama.js";
@@ -15,16 +15,16 @@ if (problems.length) {
   process.exit(1);
 }
 
-// Notes need a running Ollama with the model pulled; without it, skip notes jobs this run
-if (config.jobTypes.includes("generate_notes")) {
+// Notes and quizzes need a running Ollama with the model pulled; without it, skip them this run
+if (config.jobTypes.some((t) => LLM_JOBS.includes(t))) {
   const models = await pingOllama(config.ollamaUrl);
   const wanted = config.ollamaModel.includes(":") ? config.ollamaModel : `${config.ollamaModel}:latest`;
   if (!models) {
-    console.warn(`⚠ Ollama is not reachable at ${config.ollamaUrl}: skipping notes jobs this run.`);
-    config.jobTypes = config.jobTypes.filter((t) => t !== "generate_notes");
+    console.warn(`⚠ Ollama is not reachable at ${config.ollamaUrl}: skipping notes and quiz jobs this run.`);
+    config.jobTypes = config.jobTypes.filter((t) => !LLM_JOBS.includes(t));
   } else if (!models.includes(wanted)) {
-    console.warn(`⚠ Ollama has no model "${config.ollamaModel}" (run: ollama pull ${config.ollamaModel}): skipping notes jobs.`);
-    config.jobTypes = config.jobTypes.filter((t) => t !== "generate_notes");
+    console.warn(`⚠ Ollama has no model "${config.ollamaModel}" (run: ollama pull ${config.ollamaModel}): skipping notes and quiz jobs.`);
+    config.jobTypes = config.jobTypes.filter((t) => !LLM_JOBS.includes(t));
   }
 }
 
