@@ -8,6 +8,10 @@ import { retryAi } from "../../api/lecture.api";
 
 const BADGE = {
   ready: "bg-green-100 text-green-700",
+  published: "bg-green-100 text-green-700",
+  draft: "bg-amber-100 text-amber-800",
+  generating: "bg-blue-100 text-blue-700",
+  hidden: "bg-gray-100 text-gray-600",
   processing: "bg-blue-100 text-blue-700",
   failed: "bg-red-100 text-red-700",
   none: "bg-gray-100 text-gray-600",
@@ -58,6 +62,7 @@ export default function LectureAiStatus() {
         {lectures.slice(0, 10).map((l) => {
           const transcript = l.transcript?.status || "none";
           const notes = l.notes?.status || "none";
+          const quiz = l.quiz || { status: "none" };
           const waitingForTimings = l.lectureType === "audio" && ["processing", "review"].includes(l.status);
           const canRetry = transcript === "failed" || notes === "failed" || (transcript === "none" && !waitingForTimings) ||
             (transcript === "ready" && notes === "none" && !waitingForTimings);
@@ -84,6 +89,18 @@ export default function LectureAiStatus() {
                   <Link to={`/teacher/lectures/${l.lectureType}/${l._id}/notes`} className={linkClass}>
                     {t("editNotes")}
                   </Link>
+                )}
+                {transcript === "ready" && (
+                  <>
+                    {quiz.status !== "none" && (
+                      <Badge kind={quiz.status}>
+                        {quiz.status === "published" ? t("quizBadge_published", { version: quiz.version }) : t(`quizBadge_${quiz.status}`)}
+                      </Badge>
+                    )}
+                    <Link to={`/teacher/lectures/${l.lectureType}/${l._id}/quiz`} className={linkClass}>
+                      {quiz.status === "draft" ? t("reviewQuiz") : quiz.status === "none" || quiz.status === "failed" ? t("makeQuiz") : t("editQuiz")}
+                    </Link>
+                  </>
                 )}
                 {canRetry && (
                   <button onClick={() => retry(l)} className={linkClass}>

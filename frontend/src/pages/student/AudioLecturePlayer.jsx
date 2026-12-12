@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getAudioLecture, getTranscript, getNotes } from "../../api/lecture.api";
 import { pickAudioUrl } from "../../lib/audio";
-import { getLectureById, getStoredTranscript, getStoredNotes } from "../../lib/videoDB";
+import { getLectureById, getStoredTranscript, getStoredNotes, getStoredQuiz } from "../../lib/videoDB";
+import QuizButton from "../../components/student/QuizButton";
 import TranscriptPanel from "../../components/student/TranscriptPanel";
 import NotesPanel from "../../components/student/NotesPanel";
 import ResumeBanner from "../../components/student/ResumeBanner";
@@ -55,10 +56,17 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   const [loading, setLoading] = useState(true);
   // L2 — "play" (listen with slides) or "read" (slides + notes + what was said, no audio)
   const [mode, setMode] = useState("play");
+  const [storedQuiz, setStoredQuiz] = useState(null); // A5: the quiz saved with the download
   const audioRef = useRef(null);
   const slideContainerRef = useRef(null);
 
   const slides = lecture?.slides || [];
+
+  useEffect(() => {
+    getStoredQuiz("audio", id).then((q) => setStoredQuiz(q || null)).catch(() => {});
+  }, [id]);
+  // From the server when the lecture came from there (null = no published quiz), else the saved copy
+  const quiz = lecture && lecture.quiz !== undefined ? lecture.quiz : storedQuiz;
 
   // C6 — progress and "continue from…" (waits for the lecture, so the server's position is known)
   const { resumeAt, dismissResume, markTextComplete, handlers: progress } = useLectureProgress({
@@ -251,6 +259,11 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
         </div>
       )}
       {!lecture.audio && <p className="text-center text-sm text-gray-500 mb-4">{t("noAudioDownloaded")}</p>}
+      {!isFullscreen && quiz && (
+        <div className="flex justify-center mb-6">
+          <QuizButton lectureType="audio" lectureId={id} title={lecture.title} quiz={quiz} />
+        </div>
+      )}
 
       {mode === "read" ? (
         <ReadingView
@@ -259,6 +272,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
           onListenFrom={lecture.audio ? listenFrom : null}
           listenLabel={t("listenFromHere")}
           onReachedEnd={markTextComplete}
+          focusTime={Number(searchParams.get("t")) || null}
         />
       ) : (
       <div

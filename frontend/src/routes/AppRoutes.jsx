@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 import ProtectedRoute from "./ProtectedRoute";
@@ -29,6 +30,9 @@ import CourseLectures from "../pages/student/CourseLectures";
 import AudioLecturePlayer from "../pages/student/AudioLecturePlayer";
 import AudioClassViewer from "../pages/student/AudioClassViewer";
 import VideoLecturePage from "../pages/student/VideoLecturePage";
+// Loaded on demand (and precached by the service worker, so they open offline too)
+const QuizPage = lazy(() => import("../pages/student/QuizPage"));
+const QuizEditor = lazy(() => import("../pages/teacher/QuizEditor"));
 
 const HOME_BY_ROLE = {
   Teacher: "/teacher",
@@ -46,6 +50,7 @@ const PROTECTED_ROUTES = [
   ["/student/Audiolecture/:id", "Student", <AudioLecturePlayer />],
   ["/student/audio-class/:id", "Student", <AudioClassViewer />],
   ["/student/video/:id", "Student", <VideoLecturePage />],
+  ["/student/quiz/:lectureType/:id", "Student", <QuizPage />],
 
   // Teacher
   ["/teacher", "Teacher", <TeacherDashboard />],
@@ -56,6 +61,7 @@ const PROTECTED_ROUTES = [
   ["/teacher/slide-audiolive", "Teacher", <ManageAudioLive />],
   ["/teacher/lectures/:id/review", "Teacher", <LectureReview />],
   ["/teacher/lectures/:lectureType/:id/notes", "Teacher", <LectureNotesEditor />],
+  ["/teacher/lectures/:lectureType/:id/quiz", "Teacher", <QuizEditor />],
 
   // Admin
   ["/admin", "Admin", <AdminDashboard />],
@@ -86,7 +92,11 @@ export default function AppRoutes() {
         <Route
           key={path}
           path={path}
-          element={<ProtectedRoute role={role}>{page}</ProtectedRoute>}
+          element={
+            <ProtectedRoute role={role}>
+              <Suspense fallback={null}>{page}</Suspense>
+            </ProtectedRoute>
+          }
         />
       ))}
 

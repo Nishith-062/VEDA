@@ -8,6 +8,7 @@ import ProgressBar from "./ProgressBar";
 import DownloadMenu from "./DownloadMenu";
 import { downloadOptions, storedParts } from "../../lib/download";
 import { pickAudioUrl } from "../../lib/audio";
+import QuizButton from "./QuizButton";
 
 export const AudioLectureList = ({
   AudioLectures = [],
@@ -64,6 +65,11 @@ export const AudioLectureList = ({
                   {lecture.title}
                 </h3>
                 <ProgressBar {...progressFor(lecture)} className="px-4" />
+                {lecture.quiz && (
+                  <div className="px-4 mt-3">
+                    <QuizButton lectureType="audio" lectureId={lecture._id} title={lecture.title} quiz={lecture.quiz} />
+                  </div>
+                )}
 
                 <div className="flex gap-3 mt-4 px-4">
                   <button

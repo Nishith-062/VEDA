@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, Loader2, Video as VideoIcon } from "lucide-react";
 import { getVideoLecture, getTranscript, getNotes } from "../../api/lecture.api";
-import { getVideoById, getStoredTranscript, getStoredNotes, toBlob } from "../../lib/videoDB";
+import { getVideoById, getStoredTranscript, getStoredNotes, getStoredQuiz, toBlob } from "../../lib/videoDB";
+import QuizButton from "../../components/student/QuizButton";
 import { toVtt } from "../../lib/vtt";
 import useLectureProgress from "../../hooks/useLectureProgress";
 import TranscriptPanel from "../../components/student/TranscriptPanel";
@@ -32,6 +33,13 @@ export default function VideoLecturePage() {
   const [currentTime, setCurrentTime] = useState(0);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("play"); // L2: "play" (watch) or "read"
+  const [storedQuiz, setStoredQuiz] = useState(null); // A5: the quiz saved with the download
+
+  useEffect(() => {
+    getStoredQuiz("video", id).then((q) => setStoredQuiz(q || null)).catch(() => {});
+  }, [id]);
+  // From the server when online (null = no published quiz), else the saved copy
+  const quiz = lecture && lecture.quiz !== undefined ? lecture.quiz : storedQuiz;
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +165,11 @@ export default function VideoLecturePage() {
         </div>
       )}
       {!src && <p className="text-center text-sm text-gray-500 mb-4">{t("noVideoDownloaded")}</p>}
+      {quiz && (
+        <div className="flex justify-center mb-6">
+          <QuizButton lectureType="video" lectureId={id} title={lecture.title} quiz={quiz} />
+        </div>
+      )}
 
       {mode === "read" ? (
         <ReadingView
@@ -165,6 +178,7 @@ export default function VideoLecturePage() {
           onListenFrom={src ? watchFrom : null}
           listenLabel={t("watchFromHere")}
           onReachedEnd={markTextComplete}
+          focusTime={startAt || null}
         />
       ) : (
       <div className="max-w-7xl mx-auto grid lg:grid-cols-3 gap-8">

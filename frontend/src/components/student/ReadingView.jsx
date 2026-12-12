@@ -7,9 +7,17 @@ const MIN_READ_MS = 15 * 1000; // reaching the end only counts after reading for
 
 // L2 — a lecture as text: per slide (or part) its image, notes and what was said.
 // Reaching the end calls onReachedEnd once (marks the lecture completed, via "text").
-export default function ReadingView({ blocks, notes, onListenFrom, listenLabel, onReachedEnd }) {
+// focusTime (seconds, e.g. from a quiz's "Listen to this part") scrolls to the block it falls in.
+export default function ReadingView({ blocks, notes, onListenFrom, listenLabel, onReachedEnd, focusTime }) {
   const { t } = useTranslation();
   const endRef = useRef(null);
+  const articleRef = useRef(null);
+
+  useEffect(() => {
+    if (!(focusTime > 0) || !blocks.length) return;
+    const target = [...blocks].reverse().find((b) => b.startTime <= focusTime) || blocks[0];
+    articleRef.current?.querySelector(`[data-block="${target.key}"]`)?.scrollIntoView({ block: "start" });
+  }, [focusTime, blocks]);
 
   useEffect(() => {
     const target = endRef.current;
@@ -39,7 +47,7 @@ export default function ReadingView({ blocks, notes, onListenFrom, listenLabel, 
   }, [blocks, onReachedEnd]);
 
   return (
-    <article className="max-w-3xl mx-auto space-y-6" data-testid="reading-view">
+    <article ref={articleRef} className="max-w-3xl mx-auto space-y-6" data-testid="reading-view">
       {notes?.summary && (
         <section className="bg-white rounded-xl border p-5">
           <h2 className="font-semibold text-gray-800 mb-2">{t("summary")}</h2>
@@ -57,7 +65,7 @@ export default function ReadingView({ blocks, notes, onListenFrom, listenLabel, 
       )}
 
       {blocks.map((block) => (
-        <section key={block.key} className="bg-white rounded-xl border p-5" data-testid="reading-block">
+        <section key={block.key} data-block={block.key} className="bg-white rounded-xl border p-5 scroll-mt-4" data-testid="reading-block">
           <header className="flex items-center justify-between gap-3 mb-3">
             <h2 className="font-semibold text-gray-800">
               {block.kind === "slide" ? t("slideN", { n: block.slideNumber }) : t("partAt", { time: formatTime(block.startTime) })}

@@ -1,11 +1,13 @@
 import api from "../api/client";
 import { BACKEND_URL } from "../config";
 import { useAuthStore } from "../store/useAuthStore";
-import { getAllProgress, updateProgress } from "./videoDB";
+import { getAllProgress, updateProgress, getOutbox, removeFromOutbox } from "./videoDB";
 import { fromServer, mergeRecords, toSyncItem } from "./progress";
+import { toAttemptItem } from "./quiz";
 
 // Offline-first sync (docs/design-learning-loop.md §5.1).
-// Progress is written to IndexedDB first; this sends unsent ("dirty") records in batches.
+// Progress and finished quiz attempts are written to IndexedDB first; this sends unsent
+// ("dirty") progress records and the attempt outbox in batches.
 // Every merge on the server is idempotent, so sending something twice is harmless and a
 // record is only marked clean once the server has answered for it.
 //
@@ -34,8 +36,22 @@ export const noteDirty = (record) => {
   if (record?.dirty) pending.set(record.id, record);
 };
 
-const sendBatch = async (batch) => {
-  const { data } = await api.post("/students/sync", { progress: batch.map(toSyncItem) }, { timeout: 60000 });
+export const ATTEMPTS_SYNCED = "veda:attempts-synced";
+
+const sendBatch = async (batch, attempts = []) => {
+  const { data } = await api.post(
+    "/students/sync",
+    { progress: batch.map(toSyncItem), attempts: attempts.map(toAttemptItem) },
+    { timeout: 60000 }
+  );
+
+  // Every answered attempt leaves the outbox: saved, already there, or refused for good
+  const receipts = data.attempts || [];
+  if (receipts.length) {
+    await removeFromOutbox(receipts.map((r) => r.attemptId).filter(Boolean));
+    window.dispatchEvent(new CustomEvent(ATTEMPTS_SYNCED, { detail: receipts }));
+  }
+
   const answered = new Map((data.progress || []).map((p) => [`${p.lectureType}:${p.lectureId}`, p]));
 
   for (const sent of batch) {
@@ -61,7 +77,10 @@ export function syncNow({ force = false } = {}) {
   inFlight = (async () => {
     try {
       const dirty = (await getAllProgress()).filter((r) => r.dirty && r.userId === user._id);
-      for (let i = 0; i < dirty.length; i += BATCH) await sendBatch(dirty.slice(i, i + BATCH));
+      const outbox = (await getOutbox()).filter((a) => a.userId === user._id);
+      for (let i = 0; i < Math.max(dirty.length, outbox.length); i += BATCH) {
+        await sendBatch(dirty.slice(i, i + BATCH), outbox.slice(i, i + BATCH));
+      }
       failures = 0;
       nextAllowed = 0;
       return true;
@@ -69,7 +88,7 @@ export function syncNow({ force = false } = {}) {
       // Offline, timeout, or the free server waking up: keep the data and try again later
       nextAllowed = Date.now() + BACKOFF[Math.min(failures, BACKOFF.length - 1)];
       failures += 1;
-      console.warn("Progress sync failed; will retry:", err?.message);
+      console.warn("Sync failed; will retry:", err?.message);
       return false;
     } finally {
       inFlight = null;

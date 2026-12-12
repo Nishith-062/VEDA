@@ -14,6 +14,7 @@ const BYTES_PER_WORD = 4;
 const TRANSCRIPT_OVERHEAD = 1024;
 const NOTES_BYTES = 3 * 1024; // notes are capped at ~10 KB of text; most are far smaller
 const SLIDE_ESTIMATE = 60 * 1024; // per WebP slide, when the real size isn't known yet
+const QUIZ_BYTES_PER_QUESTION = 400; // a practice question with options and explanation, as JSON
 
 const transcriptReady = (lecture) => lecture?.transcript?.status === "ready";
 const notesReady = (lecture) => lecture?.notes?.status === "ready" && !lecture.notes.hidden;
@@ -22,7 +23,8 @@ export const hasText = (lecture) => transcriptReady(lecture) || notesReady(lectu
 
 export const textBytes = (lecture) =>
   (transcriptReady(lecture) ? (lecture.transcript.words || 0) * BYTES_PER_WORD + TRANSCRIPT_OVERHEAD : 0) +
-  (notesReady(lecture) ? NOTES_BYTES : 0);
+  (notesReady(lecture) ? NOTES_BYTES : 0) +
+  (lecture?.quiz?.questions ? lecture.quiz.questions * QUIZ_BYTES_PER_QUESTION : 0);
 
 // Size of the media and slides of a lecture: { bytes, approx }
 export const mediaSize = (lectureType, lecture, { usesOriginalAudio = false } = {}) => {
