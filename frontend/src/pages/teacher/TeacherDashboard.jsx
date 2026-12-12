@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Video, Upload, PlayCircle, LoaderCircle } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Video, Upload, PlayCircle, LoaderCircle, BarChart3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "../../i18n";
 import { uploadVideoLecture } from "../../api/lecture.api";
@@ -78,11 +78,18 @@ export default function TeacherDashboard() {
           <p className="mt-3 text-lg text-gray-600">{t("teacherSubtitle")}</p>
           {coursePicker.courses.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-sm text-gray-500">{t("yourCourses")}:</span>
+              <span className="text-sm text-gray-500">{t("yourCoursesInsights")}</span>
+              {/* Each course opens its insights (A8) */}
               {coursePicker.courses.map((c) => (
-                <span key={c._id} className="rounded-full bg-white border border-indigo-200 px-3 py-1 text-sm text-indigo-700">
+                <Link
+                  key={c._id}
+                  to={`/teacher/courses/${c._id}/insights`}
+                  title={t("openInsights")}
+                  className="inline-flex items-center gap-1 rounded-full bg-white border border-indigo-200 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
                   {c.course_name}
-                </span>
+                </Link>
               ))}
             </div>
           )}

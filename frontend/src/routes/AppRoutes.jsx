@@ -33,6 +33,7 @@ import VideoLecturePage from "../pages/student/VideoLecturePage";
 // Loaded on demand (and precached by the service worker, so they open offline too)
 const QuizPage = lazy(() => import("../pages/student/QuizPage"));
 const QuizEditor = lazy(() => import("../pages/teacher/QuizEditor"));
+const CourseInsights = lazy(() => import("../pages/teacher/CourseInsights"));
 
 const HOME_BY_ROLE = {
   Teacher: "/teacher",
@@ -62,6 +63,7 @@ const PROTECTED_ROUTES = [
   ["/teacher/lectures/:id/review", "Teacher", <LectureReview />],
   ["/teacher/lectures/:lectureType/:id/notes", "Teacher", <LectureNotesEditor />],
   ["/teacher/lectures/:lectureType/:id/quiz", "Teacher", <QuizEditor />],
+  ["/teacher/courses/:courseId/insights", "Teacher", <CourseInsights />],
 
   // Admin
   ["/admin", "Admin", <AdminDashboard />],

@@ -76,7 +76,7 @@ export const parseItem = (raw) => {
 };
 
 // Stored bitmaps come back as Buffer (documents) or BSON Binary (lean queries).
-const asBuffer = (heard) => {
+export const asBuffer = (heard) => {
   if (!heard) return Buffer.alloc(0);
   if (Buffer.isBuffer(heard)) return heard;
   if (heard._bsontype === "Binary") return Buffer.from(heard.buffer.subarray(0, heard.position));

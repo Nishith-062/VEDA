@@ -474,6 +474,18 @@ Both responses are ≤ 30 KB, gzipped by the existing `compression` middleware.
 - Students see only their own data.
 - Deleting a user deletes their `lecture_progress` and `quiz_attempts`.
 
+**Implementation notes (Phase 8)**
+- **Opening it.** On the teacher dashboard, each course name links to its insights.
+- **Who counts.** Students currently in the course's department; data of students who left the department is ignored. Only published lectures count (not those waiting for slide-timing review).
+- **Course numbers.** "Started" = some of the lecture heard (or completed); percentages are of all students. "Average completion" = completed (student, lecture) pairs ÷ students × lectures. "Last active" = the latest of the resume-position time and any quiz attempt (retakes too).
+- **Needs attention** shows the reason: *Falling behind* (completed under half of the lectures published more than 7 days ago; publish time is the upload time) and/or *Low quiz scores* (average first-attempt score under 50%). Students with no lectures due and no attempts are never flagged.
+- **Where students stop.** Shares are of the students who *started* the lecture, so the line shows drop-off, not who never opened it (that's the "Started" column). The page names the first point where fewer than half are still listening and the slide on screen then. The chart is plain SVG: a 2px indigo line (checked against the white background for colour-blind safety and contrast), dashed slide markers, a hover/arrow-key crosshair with the value, and a "Show as a table" view.
+- **Hardest questions** use each student's first try at the *current* version, because earlier versions had other questions; the page says which version and how many students. The course table's "Avg. first score" uses true first attempts at the quiz.
+- **Cache.** 5 minutes per course and per lecture, in memory, keyed by course or lecture (only the owning teacher can read them).
+- **Sizes.** Measured in the end-to-end test: 589 B (course) and 867 B (lecture) gzipped for one student; a 200-student course is ~25 KB raw before gzip. The page loads on demand (~4.7 KB gzipped); the main bundle grew ~2.7 KB (mostly English and Hindi text).
+- **Verified end-to-end in Chrome (14/14 checks):** a student listened to the first ~22 s of a lecture and took its quiz in airplane mode; back online, one sync later the teacher's page showed 100% started, "stopped by slide 2", both questions at 0% right with the most chosen wrong answer, and the student flagged for low scores. A student gets 403.
+- **Not done:** admins of the college can't open insights yet ("later" in the API table).
+
 **Acceptance criteria**
 - A teacher sees a student's offline listening within one sync of the student coming online, at most 5 minutes later because of the cache.
 - A teacher can't open insights for a course they don't teach (`403`).
