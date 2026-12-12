@@ -5,7 +5,7 @@ const aiJobSchema = new mongoose.Schema(
   {
     type: {
       type: String,
-      enum: ["transcode_audio", "transcribe", "align_slides", "generate_notes"],
+      enum: ["transcode_audio", "transcribe", "align_slides", "generate_notes", "generate_quiz"],
       required: true,
     },
     status: {

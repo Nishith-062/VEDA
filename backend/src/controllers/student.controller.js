@@ -5,6 +5,8 @@ import User from "../models/user.model.js";
 import { withAiStatus } from "../services/transcript.service.js";
 import { PUBLISHED } from "../services/access.service.js";
 import { withProgress, courseProgress, syncProgress, MAX_SYNC_ITEMS } from "../services/progress.service.js";
+import { withQuiz } from "../services/quiz.service.js";
+import { syncAttempts, MAX_SYNC_ATTEMPTS } from "../services/quizAttempt.service.js";
 
 // ✅ Get all courses in student's department
 export const getStudentCourses = async (req, res) => {
@@ -53,7 +55,7 @@ export const getLecturesByCourse = async (req, res) => {
     res.status(200).json({
       message: "Lectures fetched successfully",
       count: lectures.length,
-      lectures: await withProgress(req.user._id, "video", await withAiStatus("video", lectures)),
+      lectures: await withQuiz(req.user._id, "video", await withProgress(req.user._id, "video", await withAiStatus("video", lectures))),
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -78,7 +80,7 @@ export const getAudioCourses = async (req, res) => {
     res.status(200).json({
       message: "Lectures fetched successfully",
       count: lectures.length,
-      lectures: await withProgress(req.user._id, "audio", await withAiStatus("audio", lectures)),
+      lectures: await withQuiz(req.user._id, "audio", await withProgress(req.user._id, "audio", await withAiStatus("audio", lectures))),
     });
 
   } catch (error) {
@@ -86,16 +88,20 @@ export const getAudioCourses = async (req, res) => {
   }
 };
 
-// POST /api/students/sync { progress: [...] } — offline progress (C6), merged idempotently.
-// Quiz attempts join this request in Phase 7 (docs/design-learning-loop.md §5.1).
+// POST /api/students/sync { progress: [...], attempts: [...] } — what the student did offline:
+// progress (C6), merged idempotently, and quiz attempts (A5), stored once and graded here.
 export const sync = async (req, res) => {
   try {
     const items = req.body?.progress ?? [];
+    const attempts = req.body?.attempts ?? [];
     if (!Array.isArray(items) || items.length > MAX_SYNC_ITEMS) {
       return res.status(400).json({ message: `Send at most ${MAX_SYNC_ITEMS} progress items at a time.` });
     }
+    if (!Array.isArray(attempts) || attempts.length > MAX_SYNC_ATTEMPTS) {
+      return res.status(400).json({ message: `Send at most ${MAX_SYNC_ATTEMPTS} quiz attempts at a time.` });
+    }
     const { progress, rejected } = await syncProgress(req.user, items);
-    res.status(200).json({ progress, rejected });
+    res.status(200).json({ progress, rejected, attempts: await syncAttempts(req.user, attempts) });
   } catch (error) {
     console.error("Error in sync:", error);
     res.status(500).json({ message: error.message });

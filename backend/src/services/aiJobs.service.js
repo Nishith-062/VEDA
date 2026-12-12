@@ -3,13 +3,15 @@ import AudioLecture from "../models/audioLecture.model.js";
 import Lecture from "../models/videoLecture.model.js";
 import Transcript from "../models/transcript.model.js";
 import LectureNotes from "../models/lectureNotes.model.js";
+import Quiz from "../models/quiz.model.js";
+import { LIMITS, buildQuizSections, normalizeQuestion, questionErrors } from "./quiz.service.js";
 import { SPEECH_AUDIO, uploadFileToCloudinary, removeFiles } from "./media.service.js";
 import { sendPushToUser } from "./push.service.js";
 
 // Job queue for the AI worker (docs/design.md §5.2). The backend never runs AI itself:
 // it queues jobs, hands them to a worker that polls /api/worker, and stores the results.
 
-export const JOB_TYPES = ["transcode_audio", "transcribe", "align_slides", "generate_notes"];
+export const JOB_TYPES = ["transcode_audio", "transcribe", "align_slides", "generate_notes", "generate_quiz"];
 export const LEASE_MS = 10 * 60 * 1000; // a worker must heartbeat within this
 export const MAX_ATTEMPTS = 3;
 export const LANGUAGES = ["auto", "hi", "en"];
@@ -81,6 +83,22 @@ const buildInputs = async (job) => {
         language: transcript.language || language,
         segments: transcript.segments,
         slides: (lecture.slides || []).map((s) => ({ slideNumber: s.slideNumber, startTime: s.startTime })),
+      };
+    }
+    case "generate_quiz": {
+      const transcript = await needTranscript();
+      if (!transcript) return { error: "No transcript to make a quiz from" };
+      const notes = await LectureNotes.findOne({ lectureType: job.lectureType, lectureId: job.lectureId })
+        .select("sections")
+        .lean();
+      return {
+        title: lecture.title,
+        language: transcript.language || language,
+        sections: buildQuizSections({
+          segments: transcript.segments,
+          notesSections: notes?.sections || [],
+          slides: lecture.slides || [],
+        }),
       };
     }
     default:
@@ -267,17 +285,62 @@ const saveNotes = async (job, result) => {
   }
 };
 
+// A5: an AI quiz draft. Questions that break the rules are dropped. An automatic draft
+// (after notes) never replaces a quiz the teacher already has; "Make a new draft"
+// (params.replace) replaces the draft but never the published version.
+const saveQuiz = async (job, result) => {
+  if (!Array.isArray(result?.questions)) throw new JobError(400, "questions must be an array");
+  const questions = result.questions
+    .slice(0, LIMITS.aiQuestions)
+    .map((q) => normalizeQuestion(q, "ai"))
+    .filter((q) => !questionErrors(q).length);
+  if (!questions.length) throw new JobError(400, "No usable questions could be made from this lecture");
+
+  const lecture = await lectureModel(job.lectureType)
+    .findById(job.lectureId)
+    .select("title faculty_id course_id")
+    .lean();
+  if (!lecture) throw new JobError(400, "Lecture no longer exists");
+
+  const existing = await Quiz.findOne({ lectureType: job.lectureType, lectureId: job.lectureId });
+  if (existing?.draft.length && !job.params?.replace) return;
+
+  const fields = {
+    courseId: lecture.course_id,
+    draft: questions,
+    draftChanged: true,
+    editedByTeacher: false,
+    model: String(result.model || "").slice(0, 100) || undefined,
+  };
+  if (existing) {
+    Object.assign(existing, fields);
+    await existing.save();
+  } else {
+    await Quiz.create({ lectureType: job.lectureType, lectureId: job.lectureId, ...fields });
+  }
+
+  await sendPushToUser(lecture.faculty_id, {
+    title: "Practice quiz ready to review",
+    body: `${questions.length} questions for "${lecture.title}". Check them and publish the quiz.`,
+  });
+};
+
 const RESULT_HANDLERS = {
   transcribe: saveTranscript,
   transcode_audio: saveTranscodedAudio,
   align_slides: saveSlideTiming,
   generate_notes: saveNotes,
+  generate_quiz: saveQuiz,
 };
 
 // What to run once a job finishes:
 //   transcribe → align_slides (audio lecture waiting for timings) or generate_notes
 //   align_slides → nothing yet: notes are made when the teacher publishes (timings final)
+//   generate_notes → generate_quiz, unless the lecture already has a quiz
 const nextJobs = async (job) => {
+  if (job.type === "generate_notes") {
+    return (await Quiz.exists({ lectureType: job.lectureType, lectureId: job.lectureId })) ? [] : ["generate_quiz"];
+  }
   if (job.type !== "transcribe") return [];
   if (job.lectureType === "audio") {
     const lecture = await AudioLecture.findById(job.lectureId).select("status").lean();
@@ -334,7 +397,7 @@ export const failJob = async (jobId, workerId, error, retryable) => {
 
 // Teacher's "Retry": failed jobs of this lecture go back in the queue with fresh attempts.
 // With nothing failed, the next missing step is queued: a transcript (lectures from before
-// Phase 3), else notes.
+// Phase 3), else notes, else a quiz draft.
 export const retryLectureJobs = async (lectureType, lectureId) => {
   const { modifiedCount } = await AiJob.updateMany(
     { lectureType, lectureId, status: "failed" },
@@ -345,5 +408,7 @@ export const retryLectureJobs = async (lectureType, lectureId) => {
     await enqueueJob("transcribe", lectureType, lectureId, { language: "auto" });
   } else if (!(await LectureNotes.exists({ lectureType, lectureId }))) {
     await enqueueJob("generate_notes", lectureType, lectureId);
+  } else if (!(await Quiz.exists({ lectureType, lectureId }))) {
+    await enqueueJob("generate_quiz", lectureType, lectureId);
   }
 };

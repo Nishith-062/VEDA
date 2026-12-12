@@ -5,6 +5,7 @@ import { resolveTeacherCourse } from "../services/course.service.js";
 import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
 import { withAiStatus } from "../services/transcript.service.js";
 import { withProgress } from "../services/progress.service.js";
+import { withQuiz } from "../services/quiz.service.js";
 import { compressVideo, uploadFileToCloudinary, removeFiles } from "../services/media.service.js";
 import { UPLOAD_DIR } from "../middleware/upload.middleware.js";
 
@@ -65,6 +66,7 @@ export const getVideoLectureById = async (req, res) => {
       { _id, title, url, duration, course_id, course_name, compressedSize, createdAt },
     ]);
     if (req.user.role === "Student") [lecture] = await withProgress(req.user._id, "video", [lecture]);
+    if (req.user.role === "Student") [lecture] = await withQuiz(req.user._id, "video", [lecture]);
     res.status(200).json({ data: lecture });
   } catch (err) {
     res.status(500).json({ message: err.message });

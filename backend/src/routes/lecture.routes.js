@@ -4,6 +4,14 @@ import { uploadAudioLecture, getAudioLectureById } from "../controllers/audioLec
 import { getTranscript, retryAi } from "../controllers/transcript.controller.js";
 import { getReview, saveTimings, publishLecture } from "../controllers/lectureReview.controller.js";
 import { getNotes, updateNotes, setNotesVisibility } from "../controllers/notes.controller.js";
+import {
+  getQuiz,
+  getQuizDraft,
+  saveQuizDraft,
+  publishQuiz,
+  setQuizVisibility,
+  generateQuiz,
+} from "../controllers/quiz.controller.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
 import { requireLectureAccess } from "../services/access.service.js";
 import { requireRole } from "../middleware/role.middleware.js";
@@ -35,5 +43,13 @@ router.get("/:lectureType/:id/notes", ...canRead, getNotes);
 router.put("/:lectureType/:id/notes", ...teacher, updateNotes);
 router.post("/:lectureType/:id/notes/visibility", ...teacher, setNotesVisibility);
 router.post("/:lectureType/:id/ai/retry", ...teacher, retryAi);
+
+// Practice quizzes (A5): students get the published version; the teacher edits the draft
+router.get("/:lectureType/:id/quiz", ...canRead, getQuiz);
+router.get("/:lectureType/:id/quiz/draft", ...teacher, getQuizDraft);
+router.put("/:lectureType/:id/quiz/draft", ...teacher, saveQuizDraft);
+router.post("/:lectureType/:id/quiz/publish", ...teacher, publishQuiz);
+router.post("/:lectureType/:id/quiz/visibility", ...teacher, setQuizVisibility);
+router.post("/:lectureType/:id/quiz/generate", ...teacher, generateQuiz);
 
 export default router;
