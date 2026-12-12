@@ -1,14 +1,13 @@
 import AiJob from "../models/aiJob.model.js";
 import Transcript from "../models/transcript.model.js";
+import LectureNotes from "../models/lectureNotes.model.js";
 
-// Transcript status for a list of lectures of one type:
-//   ready (with version) | processing | failed | none
-// Returns a Map keyed by lecture id string.
-export const transcriptStatuses = async (lectureType, lectureIds) => {
-  const ids = lectureIds.map(String);
-  const [transcripts, jobs] = await Promise.all([
-    Transcript.find({ lectureType, lectureId: { $in: ids } }).select("lectureId version").lean(),
-    AiJob.find({ type: "transcribe", lectureType, lectureId: { $in: ids } })
+// Status of one kind of AI result for a list of lectures of one type:
+//   ready (with version) | processing | failed (with error) | none
+const statusesFor = async ({ Model, jobType, lectureType, ids, extra = "" }) => {
+  const [results, jobs] = await Promise.all([
+    Model.find({ lectureType, lectureId: { $in: ids } }).select(`lectureId version ${extra}`).lean(),
+    AiJob.find({ type: jobType, lectureType, lectureId: { $in: ids } })
       .select("lectureId status error")
       .sort({ createdAt: 1 })
       .lean(),
@@ -20,15 +19,27 @@ export const transcriptStatuses = async (lectureType, lectureIds) => {
     const status = job.status === "failed" ? "failed" : job.status === "done" ? "none" : "processing";
     statuses.set(String(job.lectureId), { status, ...(status === "failed" ? { error: job.error } : {}) });
   }
-  for (const t of transcripts) statuses.set(String(t.lectureId), { status: "ready", version: t.version });
+  for (const r of results) {
+    statuses.set(String(r.lectureId), { status: "ready", version: r.version, ...(r.hidden ? { hidden: true } : {}) });
+  }
   return statuses;
 };
 
-// Adds `transcript: { status, version? }` to plain lecture objects.
-export const withTranscriptStatus = async (lectureType, lectures) => {
-  const statuses = await transcriptStatuses(lectureType, lectures.map((l) => l._id));
-  return lectures.map((l) => ({ ...l, transcript: statuses.get(String(l._id)) }));
+// Adds `transcript` and `notes` statuses to plain lecture objects:
+//   { ..., transcript: { status, version? }, notes: { status, version?, hidden? } }
+export const withAiStatus = async (lectureType, lectures) => {
+  const ids = lectures.map((l) => String(l._id));
+  const [transcripts, notes] = await Promise.all([
+    statusesFor({ Model: Transcript, jobType: "transcribe", lectureType, ids }),
+    statusesFor({ Model: LectureNotes, jobType: "generate_notes", lectureType, ids, extra: "hidden" }),
+  ]);
+  return lectures.map((l) => ({
+    ...l,
+    transcript: transcripts.get(String(l._id)),
+    notes: notes.get(String(l._id)),
+  }));
 };
+
 
 // Transcript segments as WebVTT captions.
 export const toVtt = (segments) => {
