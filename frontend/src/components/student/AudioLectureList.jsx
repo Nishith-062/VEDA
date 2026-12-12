@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { BACKEND_URL as backendUrl } from "../../config";
+import ProgressBar from "./ProgressBar";
 
 export const AudioLectureList = ({
   AudioLectures = [],
@@ -12,6 +13,7 @@ export const AudioLectureList = ({
   selectedAudioLecture = null,
   offlineLectures = [],
   downloading = {},
+  progressFor = () => ({}),
 }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -59,6 +61,7 @@ export const AudioLectureList = ({
                 <h3 className="font-medium text-gray-800 mb-2 p-4">
                   {lecture.title}
                 </h3>
+                <ProgressBar {...progressFor(lecture)} className="px-4" />
 
                 <div className="flex gap-3 mt-4 px-4">
                   <button

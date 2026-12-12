@@ -9,6 +9,7 @@ import { useAuthStore } from "../../store/useAuthStore.js";
 import toast from "react-hot-toast";
 import { showNotificationAlert } from "../../components/common/NotificationAlert.jsx";
 import CourseCard from "../../components/student/CourseCard.jsx"; // ✅ your card
+import ContinueCard from "../../components/student/ContinueCard.jsx";
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
@@ -114,6 +115,8 @@ export default function StudentDashboard() {
       </div>
 
       <div className="max-w-6xl mx-auto px-6 py-12 space-y-12">
+        {authUser?._id && <ContinueCard userId={authUser._id} />}
+
         <div className="bg-white rounded-2xl shadow-sm border p-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="bg-green-100 p-3 rounded-full">
@@ -149,6 +152,7 @@ export default function StudentDashboard() {
                   title={course.course_name}
                   description={course.description}
                   instructor={course.faculty_id.fullName || "Instructor"}
+                  progress={course.progress}
                 />
                 </div>
               ))

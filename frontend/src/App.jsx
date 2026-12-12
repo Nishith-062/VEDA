@@ -5,6 +5,7 @@ import "./App.css";
 import { useAuthStore } from "./store/useAuthStore";
 import usePwaInstallPrompt from "./hooks/usePwaInstallPrompt";
 import AppRoutes from "./routes/AppRoutes";
+import { startSync } from "./lib/sync";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
 import LoadingScreen from "./components/layout/LoadingScreen";
@@ -28,6 +29,11 @@ function App() {
   }, []);
 
   usePwaInstallPrompt();
+
+  // Send progress recorded offline once a student is known (C6)
+  useEffect(() => {
+    if (authUser?.role === "Student") startSync();
+  }, [authUser]);
 
   if (isCheckingAuth) {
     return <LoadingScreen />;

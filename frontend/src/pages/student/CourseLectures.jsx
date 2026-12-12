@@ -4,7 +4,10 @@ import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
 import { pickAudioUrl } from "../../lib/audio";
 import { getTranscript, getNotes } from "../../api/lecture.api";
-import { saveTranscript, saveNotesOffline } from "../../lib/videoDB";
+import { saveTranscript, saveNotesOffline, getAllProgress } from "../../lib/videoDB";
+import { displayProgress } from "../../lib/progress";
+import { useAuthStore } from "../../store/useAuthStore";
+import ProgressBar from "../../components/student/ProgressBar";
 
 // Saves a lecture's transcript (for offline search) and AI notes, when ready.
 // Never fails the download.
@@ -56,6 +59,7 @@ const CourseLectures = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const { t } = useTranslation();
+  const authUser = useAuthStore((s) => s.authUser);
 
   // --- State ---
   const [loading, setLoading] = useState(true);
@@ -69,6 +73,16 @@ const CourseLectures = () => {
     const [selectedAudioLecture, setSelectedAudioLecture] = useState(null);
 
   const [AudioLectureloading, setAudioLectureloading] = useState(true);
+  // This device's progress records (may be ahead of the server until the next sync)
+  const [localProgress, setLocalProgress] = useState(new Map());
+
+  useEffect(() => {
+    getAllProgress()
+      .then((records) => setLocalProgress(new Map(records.filter((r) => r.userId === authUser?._id).map((r) => [r.id, r]))))
+      .catch(() => {});
+  }, [authUser?._id]);
+  const progressFor = (lectureType, lecture) =>
+    displayProgress(lecture.progress, localProgress.get(`${lectureType}:${lecture._id}`));
   // --- Refs ---
   const createdObjectUrlsRef = useRef(new Set());
 
@@ -134,14 +148,16 @@ const CourseLectures = () => {
       const res = await axios.get(url, { responseType: "blob" });
       const videoBlob = res.data;
 
+      const lecture = lectures.find((l) => l._id === vidId);
       const videoFile = {
-        id: vidId || crypto.randomUUID(),
+        id: vidId,
         title: title || `video_${vidId}`,
+        course_id: lecture?.course_id || id,
         blob: videoBlob,
       };
 
       await addVideo(videoFile);
-      await saveTranscriptOffline("video", lectures.find((l) => l._id === vidId));
+      await saveTranscriptOffline("video", lecture);
 
       const objUrl = URL.createObjectURL(videoBlob);
       createdObjectUrlsRef.current.add(objUrl);
@@ -199,6 +215,7 @@ const CourseLectures = () => {
       const lectureObj = {
         id: lecture._id,
         title: lecture.title,
+        course_id: id,
         audio: audioRes.data,
         audioMime: audioRes.data.type || lecture.audioMime,
         slides: slideBlobs,
@@ -244,6 +261,7 @@ const CourseLectures = () => {
           AudioLectures={AudioLectures}
           offlineLectures={offlineLectures} // <-- pass offline lectures
           downloading={downloading} // <-- pass downloading state
+          progressFor={(lecture) => progressFor("audio", lecture)}
         />
 
       {lectures && (
@@ -276,10 +294,10 @@ const CourseLectures = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
               {lectures.map((video) => {
-                const isDownloaded = downloadedIds.has(video.id);
+                const isDownloaded = downloadedIds.has(video._id);
                 return (
                   <div
-                    key={video.id}
+                    key={video._id}
                     className="bg-white border rounded-2xl shadow-sm overflow-hidden flex flex-col"
                   >
                     <VideoThumbnail url={video.url} title={video.title} />
@@ -293,10 +311,11 @@ const CourseLectures = () => {
                           {video.course_name}
                         </span>
                       </div>
+                      <ProgressBar {...progressFor("video", video)} className="mb-4" />
 
                       <div className="mt-auto flex gap-3">
                         <button
-                          onClick={() => window.open(video.url, "_blank")}
+                          onClick={() => navigate(`/student/video/${video._id}`)}
                           className="flex-1 cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-full font-medium shadow-sm transition text-center"
                         >
                           {t("watch")}
@@ -304,12 +323,12 @@ const CourseLectures = () => {
                         {!isDownloaded && (
                           <button
                             onClick={() =>
-                              handleDownload(video.url, video.id, video.title)
+                              handleDownload(video.url, video._id, video.title)
                             }
-                            disabled={downloading[video.id]}
+                            disabled={downloading[video._id]}
                             className="flex items-center cursor-pointer justify-center gap-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 px-4 rounded-full font-medium shadow-sm transition"
                           >
-                            {downloading[video.id] ? (
+                            {downloading[video._id] ? (
                               t("downloading")
                             ) : (
                               <>

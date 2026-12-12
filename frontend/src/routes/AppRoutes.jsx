@@ -28,6 +28,7 @@ import LiveClassViewer from "../pages/student/LiveClassViewer";
 import CourseLectures from "../pages/student/CourseLectures";
 import AudioLecturePlayer from "../pages/student/AudioLecturePlayer";
 import AudioClassViewer from "../pages/student/AudioClassViewer";
+import VideoLecturePage from "../pages/student/VideoLecturePage";
 
 const HOME_BY_ROLE = {
   Teacher: "/teacher",
@@ -44,6 +45,7 @@ const PROTECTED_ROUTES = [
   ["/student/lectures/:id", "Student", <CourseLectures />],
   ["/student/Audiolecture/:id", "Student", <AudioLecturePlayer />],
   ["/student/audio-class/:id", "Student", <AudioClassViewer />],
+  ["/student/video/:id", "Student", <VideoLecturePage />],
 
   // Teacher
   ["/teacher", "Teacher", <TeacherDashboard />],

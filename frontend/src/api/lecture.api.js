@@ -2,6 +2,7 @@ import api from "./client";
 
 // Video lectures
 export const uploadVideoLecture = (formData, config) => api.post("/lectures", formData, config);
+export const getVideoLecture = (id) => api.get(`/lectures/video/${id}`);
 
 // Audio + slides lectures
 export const uploadAudioLecture = (formData, config) =>
