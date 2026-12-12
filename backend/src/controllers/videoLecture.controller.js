@@ -60,8 +60,10 @@ export const uploadVideoLecture = async (req, res) => {
 // GET /api/lectures/video/:id — one video lecture (route checks course access).
 export const getVideoLectureById = async (req, res) => {
   try {
-    const { _id, title, url, duration, course_id, course_name, createdAt } = req.lecture;
-    let [lecture] = await withAiStatus("video", [{ _id, title, url, duration, course_id, course_name, createdAt }]);
+    const { _id, title, url, duration, course_id, course_name, compressedSize, createdAt } = req.lecture;
+    let [lecture] = await withAiStatus("video", [
+      { _id, title, url, duration, course_id, course_name, compressedSize, createdAt },
+    ]);
     if (req.user.role === "Student") [lecture] = await withProgress(req.user._id, "video", [lecture]);
     res.status(200).json({ data: lecture });
   } catch (err) {

@@ -85,6 +85,7 @@ export const uploadAudioLecture = async (req, res) => {
     if (error) return res.status(error.status).json({ message: error.message });
 
     const slides = [];
+    let slideBytes = 0;
     for (let i = 0; i < slideFiles.length; i++) {
       let webpBuffer;
       try {
@@ -95,6 +96,7 @@ export const uploadAudioLecture = async (req, res) => {
       }
 
       const cloudUrl = await uploadBufferToCloudinary(webpBuffer, "veda/slides");
+      slideBytes += webpBuffer.length;
       slides.push({
         slideNumber: i + 1,
         slideUrl: cloudUrl,
@@ -120,6 +122,7 @@ export const uploadAudioLecture = async (req, res) => {
       originalSize: uploadedBytes / (1024 * 1024), // MB, same unit as video lectures
       ...audio,
       slides,
+      slideBytes,
       language,
       status: autoTiming ? "processing" : "published",
     });

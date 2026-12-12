@@ -43,7 +43,7 @@ export const getLecturesByCourse = async (req, res) => {
 
     const lectures = await Lecture.find({ course_id: courseId })
       .populate("faculty_id", "fullName email")
-      .select("title url duration course_name createdAt")
+      .select("title url duration course_name compressedSize createdAt")
       .lean();
 
     if (!lectures.length) {
@@ -68,7 +68,7 @@ export const getAudioCourses = async (req, res) => {
     // Lectures waiting for the teacher to review slide timings are not shown yet
     const lectures = await AudioLecture.find({ course_id: courseId, ...PUBLISHED })
       .populate("faculty_id", "fullName email")
-      .select("title audio audioMime audioOriginal slides duration createdAt")
+      .select("title audio audioMime audioOriginal audioBytes slideBytes originalSize slides duration createdAt")
       .lean();
 
     if (!lectures.length) {

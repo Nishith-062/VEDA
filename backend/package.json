@@ -10,7 +10,8 @@
     "audit-admins": "node src/scripts/auditAdmins.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "migrate": "node src/scripts/migrate.js",
-    "ai:backfill": "node src/scripts/aiBackfill.js"
+    "ai:backfill": "node src/scripts/aiBackfill.js",
+    "backfill:slide-bytes": "node src/scripts/slideBytesBackfill.js"
   },
   "type": "module",
   "keywords": [],
