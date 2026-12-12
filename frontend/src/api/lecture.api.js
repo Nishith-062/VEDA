@@ -26,3 +26,13 @@ export const getNotes = (lectureType, id, version) =>
 export const updateNotes = (lectureType, id, notes) => api.put(`/lectures/${lectureType}/${id}/notes`, notes);
 export const setNotesHidden = (lectureType, id, hidden) =>
   api.post(`/lectures/${lectureType}/${id}/notes/visibility`, { hidden });
+
+// Practice quizzes (A5). Students: the published quiz (pass the version from the lecture list
+// so the browser caches it for good). The lecture's teacher: draft, publish, hide, regenerate.
+export const getQuiz = (lectureType, id, version) =>
+  api.get(`/lectures/${lectureType}/${id}/quiz`, { params: version ? { v: version } : {} });
+export const getQuizDraft = (lectureType, id) => api.get(`/lectures/${lectureType}/${id}/quiz/draft`);
+export const saveQuizDraft = (lectureType, id, questions) => api.put(`/lectures/${lectureType}/${id}/quiz/draft`, { questions });
+export const publishQuiz = (lectureType, id, questions) => api.post(`/lectures/${lectureType}/${id}/quiz/publish`, { questions });
+export const setQuizHidden = (lectureType, id, hidden) => api.post(`/lectures/${lectureType}/${id}/quiz/visibility`, { hidden });
+export const generateQuizDraft = (lectureType, id) => api.post(`/lectures/${lectureType}/${id}/quiz/generate`, {});

@@ -7,6 +7,7 @@ Runs VEDA's AI jobs on a computer you control, with free, open-source tools — 
 | `transcribe` | Lecture audio/video → timestamped transcript (Hindi, English, …) | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
 | `align_slides` | Slides + transcript → when each slide starts (teacher reviews before publishing) | [tesseract.js](https://github.com/naptha/tesseract.js) OCR (bundled) + matching, no AI model |
 | `generate_notes` | Transcript → summary, key points, notes per slide | [Ollama](https://ollama.com) with a small open model |
+| `generate_quiz` | Transcript + notes → up to 10 multiple-choice practice questions (teacher reviews before students see them) | Ollama (same model) |
 | `transcode_audio` | Older lectures' audio → small Opus speech audio (≈ 10 MB/hour) | ffmpeg (bundled) |
 
 The worker only makes **outgoing** HTTPS requests to the backend, so it works behind a home or college network with no port forwarding. Jobs wait in the backend's queue while the worker is off; switch it on whenever you can (a few hours a day is fine). See [`docs/design.md`](../docs/design.md) §5.2 for the design.
@@ -73,7 +74,7 @@ BACKEND_URL=https://veda-bj5v.onrender.com     # your backend, no trailing slash
 WORKER_TOKEN=<same value as WORKER_TOKEN in backend/.env>
 WHISPER_BIN=./bin/Release/whisper-cli.exe     # Linux: ./whisper.cpp/build/bin/whisper-cli
 WHISPER_MODEL=./models/ggml-small.bin
-OLLAMA_MODEL=qwen2.5:3b                       # the model you pulled; leave out generate_notes from JOB_TYPES to skip notes
+OLLAMA_MODEL=qwen2.5:3b                       # the model you pulled; leave generate_notes and generate_quiz out of JOB_TYPES to skip them
 ```
 
 On the backend, set `WORKER_TOKEN` to the same long random string (generate one with
@@ -96,7 +97,7 @@ VEDA worker "lab-pc-1" → https://veda-bj5v.onrender.com  [transcribe, transcod
 ✔ align_slides done in 9s
 ```
 
-The order for an audio lecture uploaded with **automatic slide timing**: `transcribe` → `align_slides` → the teacher reviews and publishes → `generate_notes`. With manual timings (and for videos): `transcribe` → `generate_notes`.
+The order for an audio lecture uploaded with **automatic slide timing**: `transcribe` → `align_slides` → the teacher reviews and publishes → `generate_notes` → `generate_quiz`. With manual timings (and for videos): `transcribe` → `generate_notes` → `generate_quiz`. A quiz draft is made only when the lecture has no quiz yet; each question is checked against the transcript (the right answer must use its words) before the teacher sees it.
 
 To process lectures uploaded **before** the worker existed, run this once on the backend:
 

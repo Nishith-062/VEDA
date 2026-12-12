@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 const envFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env");
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
+// Jobs that need a language model in Ollama
+export const LLM_JOBS = ["generate_notes", "generate_quiz"];
+
 const list = (v, fallback) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : fallback);
 
 export const loadConfig = (env = process.env) => {
@@ -14,7 +17,7 @@ export const loadConfig = (env = process.env) => {
     backendUrl: (env.BACKEND_URL || "").replace(/\/$/, ""),
     workerToken: env.WORKER_TOKEN || "",
     workerId: env.WORKER_ID || os.hostname(),
-    jobTypes: list(env.JOB_TYPES, ["transcribe", "transcode_audio", "align_slides", "generate_notes"]),
+    jobTypes: list(env.JOB_TYPES, ["transcribe", "transcode_audio", "align_slides", "generate_notes", "generate_quiz"]),
     whisperBin: env.WHISPER_BIN || "",
     whisperModel: env.WHISPER_MODEL || "",
     whisperThreads: Number(env.WHISPER_THREADS) || Math.min(8, os.cpus().length || 4),
@@ -34,8 +37,9 @@ export const loadConfig = (env = process.env) => {
     if (!config.whisperBin || !fs.existsSync(config.whisperBin)) problems.push(`WHISPER_BIN not found: "${config.whisperBin}"`);
     if (!config.whisperModel || !fs.existsSync(config.whisperModel)) problems.push(`WHISPER_MODEL not found: "${config.whisperModel}"`);
   }
-  if (config.jobTypes.includes("generate_notes") && !config.ollamaModel) {
-    problems.push("OLLAMA_MODEL is not set (needed for generate_notes; or remove it from JOB_TYPES)");
+  const llmJobs = config.jobTypes.filter((t) => LLM_JOBS.includes(t));
+  if (llmJobs.length && !config.ollamaModel) {
+    problems.push(`OLLAMA_MODEL is not set (needed for ${llmJobs.join(" and ")}; or remove them from JOB_TYPES)`);
   }
   return { config, problems };
 };

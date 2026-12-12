@@ -3,17 +3,26 @@ import axios from "axios";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
 import { pickAudioUrl } from "../../lib/audio";
-import { getTranscript, getNotes } from "../../api/lecture.api";
-import { saveTranscript, saveNotesOffline, getAllProgress, getVideoById, getLectureById, toBlob } from "../../lib/videoDB";
+import { getTranscript, getNotes, getQuiz } from "../../api/lecture.api";
+import { saveTranscript, saveNotesOffline, saveQuizOffline, getAllProgress, getVideoById, getLectureById, toBlob } from "../../lib/videoDB";
+import QuizButton from "../../components/student/QuizButton";
 import { downloadOptions, storedParts } from "../../lib/download";
 import DownloadMenu from "../../components/student/DownloadMenu";
 import { displayProgress } from "../../lib/progress";
 import { useAuthStore } from "../../store/useAuthStore";
 import ProgressBar from "../../components/student/ProgressBar";
 
-// Saves a lecture's transcript (for offline search) and AI notes, when ready.
+// Saves a lecture's transcript (for offline search), AI notes and practice quiz, when ready.
 // Never fails the download.
 const saveTranscriptOffline = async (lectureType, lecture) => {
+  if (lecture?.quiz) {
+    try {
+      const { data } = await getQuiz(lectureType, lecture._id, lecture.quiz.version);
+      await saveQuizOffline({ ...data, title: lecture.title, best: lecture.quiz.best || null });
+    } catch {
+      // hidden by the teacher in the meantime
+    }
+  }
   if (lecture?.notes?.status === "ready") {
     try {
       const { data } = await getNotes(lectureType, lecture._id, lecture.notes.version);
@@ -300,6 +309,7 @@ const CourseLectures = () => {
                         </span>
                       </div>
                       <ProgressBar {...progressFor("video", video)} className="mb-4" />
+                      <QuizButton lectureType="video" lectureId={video._id} title={video.title} quiz={video.quiz} className="mb-4 self-start" />
 
                       <div className="mt-auto flex gap-3">
                         <button

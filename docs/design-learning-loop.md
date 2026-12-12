@@ -414,6 +414,26 @@ Lecture list responses gain `quiz: { status, version, questions }`, which lets t
 - Retakes are allowed. The student sees their best score; insights use the first attempt.
 - Attempts go into the `outbox` store and are sent by the next sync.
 
+**Implementation notes (Phase 7)**
+- **The model names the right answer separately.** The worker asks for `{ question, correct, wrong: [3], explanation }` instead of 4 options plus an index. Small models often get the index wrong; with the right answer named, the worker builds the 4 options itself and shuffles them (seeded by lecture and section).
+- **Sections.** The backend builds the job's sections from the notes' sections (which carry the key points), else the slides, else the whole lecture. Parts over 600 words are cut into ~400-word chunks, so long videos still get questions from all through the lecture. The worker tries up to 12 sections with ≥ 40 words, keeps up to 10 questions spread evenly, and retries a rejected question once with the reasons in the prompt. Answers that can't be parsed are dropped. Ollama errors fail the job so it is retried.
+- **No usable questions** (a very short lecture, or every answer rejected): the backend fails the job with "No usable questions could be made from this lecture", which the teacher sees in the editor. It is not retried.
+- **Status.** The stored status is `draft | published | hidden`. "Drafting…" comes from the `generate_quiz` job, like the transcript and notes statuses, so a published quiz can be shown as published while a new draft is being made. `draftChanged` tells the editor and dashboard when the draft differs from the published version.
+- **Automatic drafts never overwrite.** The job queued after notes skips saving if the lecture already has a draft. "Make a new AI draft" sends `params.replace` and replaces the draft only. Notes made again don't queue another draft once a quiz exists. The teacher's "Retry" queues a quiz draft when the transcript and notes exist but there's no quiz.
+- **Saving needs valid questions.** Save and Publish are both refused (400, with the failing questions and their error codes) while a question breaks a rule; the editor shows the same checks as you type. A question keeps `source: "ai"` after the teacher edits it; new ones are `"teacher"`. At most 20 questions.
+- **Attempts.** Rejected (and removed from the outbox): wrong shape, a lecture the student can't access, a version that doesn't exist, the wrong number of answers, or someone else's attempt id. `first` is recomputed after every insert (earliest `finishedAt`), so attempts arriving out of order still mark the right one. A finish time in the future is clamped to the server's time. Deleting a student deletes their attempts.
+- **Offline.** The quiz is saved with any download (full, slides or text) and also whenever the quiz page is opened online. The quiz page loads the current version unversioned, so a new version is never hidden behind a cached old one. Best score = the better of the server's best, the saved copy and attempts still in the outbox. "Listen to this part" opens the lecture at `?t=`; a text-only copy opens in the reading view, scrolled to that part.
+- **Single-lecture responses** (`GET /api/lectures/audio/:id`, `/video/:id`) also include `quiz` for students, so the player can show the button.
+- **Bundle size.** The quiz page and editor load on demand (~2.7 KB gzipped each; precached by the service worker, so they open offline). The main bundle grew ~5.7 KB gzipped, mostly the new English and Hindi text.
+- **Sizes.** An attempt upload is ~200 bytes. A question is ~400 bytes of JSON, so a 10-question quiz is ~4 KB before gzip, well under the 8 KB budget. The download menu adds 400 bytes per question to the text size.
+- **Verified end-to-end in Chrome (28/28 checks)**, with the real worker job and a stand-in model:
+  - finishing notes queued the draft; a made-up answer was caught by the grounding check and retried;
+  - students got nothing until the teacher published; an empty option blocked publishing;
+  - the student downloaded the lecture as text only and took the quiz in airplane mode, with feedback and a list of missed questions;
+  - back online, the attempt synced and left the outbox; sent twice more with a forged score, it was stored once with the server's score;
+  - hiding the quiz removed it for students.
+- **Not measured yet:** question quality with a real Ollama model on the benchmark lectures (the ≥ 70% kept target), especially in Hindi.
+
 **Acceptance criteria**
 - A quiz is never returned to a student before the teacher publishes it.
 - A quiz downloaded with a lecture can be taken in airplane mode, with feedback.

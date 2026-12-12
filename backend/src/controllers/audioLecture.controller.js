@@ -4,6 +4,7 @@ import { resolveTeacherCourse } from "../services/course.service.js";
 import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
 import { withAiStatus } from "../services/transcript.service.js";
 import { withProgress } from "../services/progress.service.js";
+import { withQuiz } from "../services/quiz.service.js";
 import { isPublished } from "../services/access.service.js";
 import {
   SPEECH_AUDIO,
@@ -150,6 +151,7 @@ export const getAudioLectureById = async (req, res) => {
 
     let [withStatus] = await withAiStatus("audio", [lecture]);
     if (req.user.role === "Student") [withStatus] = await withProgress(req.user._id, "audio", [withStatus]);
+    if (req.user.role === "Student") [withStatus] = await withQuiz(req.user._id, "audio", [withStatus]);
     res.status(200).json({ message: "Successfully fetched lecture by ID", data: withStatus });
   } catch (err) {
     console.error("🔥 Fetch by ID Error:", err);

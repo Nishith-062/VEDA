@@ -8,8 +8,8 @@ const AudioLectureStore = "audiolecture";
 const TranscriptStore = "transcripts"; // id: "<audio|video>:<lectureId>"
 const NotesStore = "notes"; // id: "<audio|video>:<lectureId>"
 const ProgressStore = "progress"; // id: "<audio|video>:<lectureId>" (C6)
-const OutboxStore = "outbox"; // quiz attempts waiting to sync (A5, Phase 7)
-const QuizStore = "quizzes"; // id: "<audio|video>:<lectureId>" (A5, Phase 7)
+const OutboxStore = "outbox"; // quiz attempts waiting to sync (A5)
+const QuizStore = "quizzes"; // id: "<audio|video>:<lectureId>" (A5)
 const DB_VERSION = 5;
 
 /* ---------- Open DB with Auto-Recovery ---------- */
@@ -245,3 +245,19 @@ export async function updateProgress(id, change) {
 
 // Merges a record from the player into what is stored (OR heard, latest position).
 export const saveProgress = (record) => updateProgress(record.id, (current) => mergeRecords(current, record));
+
+/* ---------- Practice quizzes (A5) ---------- */
+// quiz: { lectureType, lectureId, title, version, questions, best? }
+export const saveQuizOffline = (quiz) =>
+  runTransaction(QuizStore, "readwrite", (store) => store.put({ ...quiz, id: transcriptKey(quiz.lectureType, quiz.lectureId) }));
+
+export const getStoredQuiz = (lectureType, lectureId) =>
+  readStore(QuizStore, (store) => store.get(transcriptKey(lectureType, lectureId)));
+
+export const getAllStoredQuizzes = () => readStore(QuizStore, (store) => store.getAll());
+
+// Finished attempts waiting to be sent; id = the attempt's UUID
+export const addToOutbox = (attempt) => runTransaction(OutboxStore, "readwrite", (store) => store.put(attempt));
+export const getOutbox = () => readStore(OutboxStore, (store) => store.getAll());
+export const removeFromOutbox = (ids) =>
+  runTransaction(OutboxStore, "readwrite", (store) => ids.forEach((id) => store.delete(id)));

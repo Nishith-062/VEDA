@@ -3,6 +3,7 @@ import Transcript from "../models/transcript.model.js";
 import AudioLecture from "../models/audioLecture.model.js";
 import Lecture from "../models/videoLecture.model.js";
 import { toVtt, withAiStatus } from "../services/transcript.service.js";
+import { withQuizStatus } from "../services/quiz.service.js";
 import { lectureModel, retryLectureJobs } from "../services/aiJobs.service.js";
 
 const LECTURE_TYPES = ["audio", "video"];
@@ -70,8 +71,8 @@ export const getTeacherLectures = async (req, res) => {
         .lean(),
     ]);
     const lectures = [
-      ...(await withAiStatus("audio", audio)).map((l) => ({ ...l, lectureType: "audio" })),
-      ...(await withAiStatus("video", video)).map((l) => ({ ...l, lectureType: "video" })),
+      ...(await withQuizStatus("audio", await withAiStatus("audio", audio))).map((l) => ({ ...l, lectureType: "audio" })),
+      ...(await withQuizStatus("video", await withAiStatus("video", video))).map((l) => ({ ...l, lectureType: "video" })),
     ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     res.status(200).json({ lectures });

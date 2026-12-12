@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { getAllVideos, getAllLectures } from "../lib/videoDB";
+import { getAllVideos, getAllLectures, getAllStoredQuizzes } from "../lib/videoDB";
+import QuizButton from "../components/student/QuizButton";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle, Video as VideoIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -16,8 +17,15 @@ const TextOnlyBadge = ({ label }) => (
 export default function OfflineDownloads() {
   const [videos, setVideos] = useState([]);
   const [audioLectures, setAudioLectures] = useState([]);
+  const [quizzes, setQuizzes] = useState(new Map()); // "<type>:<id>" → quiz saved with the download (A5)
   const navigate = useNavigate();
   const { t } = useTranslation();
+
+  useEffect(() => {
+    getAllStoredQuizzes()
+      .then((list) => setQuizzes(new Map((list || []).map((q) => [q.id, q]))))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -100,6 +108,7 @@ export default function OfflineDownloads() {
                 <h2 className="font-semibold text-gray-800 line-clamp-2 mb-4">
                   {video.title || t("untitledVideo")}
                 </h2>
+                <QuizButton lectureType="video" lectureId={video.id} title={video.title} quiz={quizzes.get(`video:${video.id}`)} className="mb-3 self-start" />
                 <button
                   onClick={() => navigate(`/student/video/${video.id}`)}
                   className="mt-auto bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-full shadow-sm transition"
@@ -130,6 +139,13 @@ export default function OfflineDownloads() {
               <h3 className="font-semibold text-gray-800 line-clamp-2 mb-4">
                 {lecture.title || t("untitledLecture")}
               </h3>
+              <QuizButton
+                lectureType="audio"
+                lectureId={lecture.id || lecture._id}
+                title={lecture.title}
+                quiz={quizzes.get(`audio:${lecture.id || lecture._id}`)}
+                className="mb-3 self-start"
+              />
               <button
                 onClick={() =>
                   navigate(`/student/Audiolecture/${lecture.id || lecture._id}`)

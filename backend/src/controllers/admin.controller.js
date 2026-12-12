@@ -5,6 +5,7 @@ import Department from "../models/department.model.js";
 import Course from "../models/course.model.js";
 import College from "../models/college.model.js";
 import LectureProgress from "../models/lectureProgress.model.js";
+import QuizAttempt from "../models/quizAttempt.model.js";
 import { hashPassword, validatePassword } from "../services/password.service.js";
 import { createOneTimeToken, INVITE_TTL } from "../services/oneTimeToken.service.js";
 import { sendInviteEmail } from "../services/email.service.js";
@@ -142,6 +143,7 @@ const deleteMember = (role, listField) => async (req, res) => {
     await Department.updateOne({ _id: member.department_id }, { $pull: { [listField]: member._id } });
     await User.deleteOne({ _id: member._id });
     await LectureProgress.deleteMany({ userId: member._id }); // their learning data goes with them
+    await QuizAttempt.deleteMany({ userId: member._id });
 
     res.status(200).json({ message: `${role} removed` });
   } catch (err) {
