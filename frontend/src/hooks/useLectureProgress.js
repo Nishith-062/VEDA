@@ -103,12 +103,24 @@ export default function useLectureProgress({ lectureType, lectureId, courseId, t
     onPause();
   }, [onPause]);
 
+  // L2 — the student read to the end of the text view
+  const markTextComplete = useCallback(() => {
+    const record = recordRef.current;
+    if (!record || record.completedAt) return;
+    record.completedAt = Date.now();
+    record.completedVia = "text";
+    record.dirty = true;
+    record.updatedAt = Date.now();
+    save(true).then(() => syncNow());
+  }, [save]);
+
   // Save when leaving the page
   useEffect(() => () => void save(true), [save, lectureId]);
 
   return {
     resumeAt,
     dismissResume: () => setResumeAt(null),
+    markTextComplete,
     handlers: { onTimeUpdate, onSeeking, onPause, onEnded },
   };
 }

@@ -4,7 +4,9 @@ import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
 import { pickAudioUrl } from "../../lib/audio";
 import { getTranscript, getNotes } from "../../api/lecture.api";
-import { saveTranscript, saveNotesOffline, getAllProgress } from "../../lib/videoDB";
+import { saveTranscript, saveNotesOffline, getAllProgress, getVideoById, getLectureById, toBlob } from "../../lib/videoDB";
+import { downloadOptions, storedParts } from "../../lib/download";
+import DownloadMenu from "../../components/student/DownloadMenu";
 import { displayProgress } from "../../lib/progress";
 import { useAuthStore } from "../../store/useAuthStore";
 import ProgressBar from "../../components/student/ProgressBar";
@@ -35,13 +37,7 @@ const saveTranscriptOffline = async (lectureType, lecture) => {
     console.warn("Transcript not saved offline:", err);
   }
 };
-import {
-  ArrowLeft,
-  BookOpen,
-  CheckCircle,
-  Download,
-  VideoIcon,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, VideoIcon } from "lucide-react";
 import {
   addVideo,
   addLecture,
@@ -50,7 +46,7 @@ import {
 } from "../../lib/videoDB";
 import VideoThumbnail from "../../components/common/VideoThumbnail";
 import ThumbnailSkeleton from "../../components/common/ThumbnailSkeleton";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {AudioLectureList} from '../../components/student/AudioLectureList.jsx'
@@ -64,13 +60,11 @@ const CourseLectures = () => {
   // --- State ---
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState({});
-  const [downloadedIds, setDownloadedIds] = useState(new Set());
+  const [videoParts, setVideoParts] = useState(new Map()); // id → parts saved on this device (L2)
   const [lectures, setLectures] = useState([]);
-  const [offlineVideos, setOfflineVideos] = useState([]);
   const [offlineLectures, setOfflineLectures] = useState([]);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [AudioLectures, setAudioLectures] = useState([]);
-    const [selectedAudioLecture, setSelectedAudioLecture] = useState(null);
 
   const [AudioLectureloading, setAudioLectureloading] = useState(true);
   // This device's progress records (may be ahead of the server until the next sync)
@@ -83,8 +77,6 @@ const CourseLectures = () => {
   }, [authUser?._id]);
   const progressFor = (lectureType, lecture) =>
     displayProgress(lecture.progress, localProgress.get(`${lectureType}:${lecture._id}`));
-  // --- Refs ---
-  const createdObjectUrlsRef = useRef(new Set());
 
   // --- Online / Offline state listeners ---
   useEffect(() => {
@@ -97,9 +89,6 @@ const CourseLectures = () => {
     return () => {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
-
-      // Cleanup all created object URLs
-      createdObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -116,19 +105,9 @@ const CourseLectures = () => {
         }
 
         const dbVideos = await getAllVideos();
-        const offlineMapped = dbVideos.map((v) => {
-          if (v.blob instanceof Blob) {
-            const objUrl = URL.createObjectURL(v.blob);
-            createdObjectUrlsRef.current.add(objUrl);
-            return { ...v, objectUrl: objUrl };
-          }
-          return v;
-        });
-
         const dbLectures = await getAllLectures();
 
-        setDownloadedIds(new Set(dbVideos.map((v) => v.id)));
-        setOfflineVideos(offlineMapped);
+        setVideoParts(new Map(dbVideos.map((v) => [v.id, storedParts(v)])));
         setOfflineLectures(dbLectures);
       } catch (error) {
         console.error("Error fetching videos:", error);
@@ -141,34 +120,30 @@ const CourseLectures = () => {
     fetchData();
   }, [id, isOnline]);
 
-  // --- Handle video download ---
-  async function handleDownload(url, vidId, title) {
+  // --- Video download: full (video + text) or text only; "Add video" later keeps what's saved ---
+  async function handleDownload(lecture, parts) {
+    const vidId = lecture._id;
     try {
       setDownloading((prev) => ({ ...prev, [vidId]: true }));
-      const res = await axios.get(url, { responseType: "blob" });
-      const videoBlob = res.data;
+      const existing = await getVideoById(vidId).catch(() => null);
+      let blob = toBlob(existing?.blob);
+      if (parts.media && !blob) blob = (await axios.get(lecture.url, { responseType: "blob" })).data;
 
-      const lecture = lectures.find((l) => l._id === vidId);
-      const videoFile = {
+      const record = {
         id: vidId,
-        title: title || `video_${vidId}`,
-        course_id: lecture?.course_id || id,
-        blob: videoBlob,
+        title: lecture.title || `video_${vidId}`,
+        course_id: lecture.course_id || id,
+        blob: blob || null,
+        parts: { media: !!blob, slides: true }, // videos have no separate slides
       };
-
-      await addVideo(videoFile);
+      if ((await addVideo(record)) === false) throw new Error("Storage full");
       await saveTranscriptOffline("video", lecture);
 
-      const objUrl = URL.createObjectURL(videoBlob);
-      createdObjectUrlsRef.current.add(objUrl);
-
-      setOfflineVideos((prev) => [...prev, { ...videoFile, objectUrl: objUrl }]);
-      setDownloadedIds((prev) => new Set(prev).add(videoFile.id));
-
-      toast.success("Video saved offline!");
+      setVideoParts((prev) => new Map(prev).set(vidId, record.parts));
+      toast.success(t("savedForOffline"));
     } catch (err) {
       console.error("Download failed:", err);
-      toast.error("Failed to save video offline.");
+      toast.error(t("downloadFailed"));
     } finally {
       setDownloading((prev) => ({ ...prev, [vidId]: false }));
     }
@@ -192,41 +167,56 @@ const CourseLectures = () => {
   }, []);
 
   // ------------------- Download Audio Lecture Offline -------------------
-  const handleOfflineDownload = async (lecture) => {
+  // parts: { media, slides } — full, slides + text, or text only (L2). The transcript and notes
+  // are always saved. Upgrading later downloads only the parts that are missing.
+  const handleOfflineDownload = async (lecture, parts = { media: true, slides: true }) => {
     try {
       setDownloading((prev) => ({ ...prev, [lecture._id]: true }));
+      const existing = await getLectureById(lecture._id).catch(() => null);
+      const have = storedParts(existing) || { media: false, slides: false };
 
       // Audio: the small Opus copy, or the original where Opus can't play
-      const audioSrc = pickAudioUrl(lecture);
-      const audioUrl = audioSrc.startsWith("http") ? audioSrc : `${backendUrl}${audioSrc}`;
-      const audioRes = await axios.get(audioUrl, { responseType: "blob" });
+      let audio = have.media ? existing.audio : null;
+      let audioMime = existing?.audioMime || lecture.audioMime;
+      if (parts.media && !have.media) {
+        const audioSrc = pickAudioUrl(lecture);
+        const audioUrl = audioSrc.startsWith("http") ? audioSrc : `${backendUrl}${audioSrc}`;
+        const audioRes = await axios.get(audioUrl, { responseType: "blob" });
+        audio = audioRes.data;
+        audioMime = audioRes.data.type || lecture.audioMime;
+      }
 
       // Slides
-      const slideBlobs = await Promise.all(
-        lecture.slides.map(async (slide) => {
-          const url = slide.slideUrl.startsWith("http")
-            ? slide.slideUrl
-            : `${backendUrl}${slide.slideUrl}`;
-          const res = await axios.get(url, { responseType: "blob" });
-          return { blob: res.data, startTime: slide.startTime };
-        })
-      );
+      const slideBlobs =
+        parts.slides && !have.slides
+          ? await Promise.all(
+              lecture.slides.map(async (slide) => {
+                const url = slide.slideUrl.startsWith("http") ? slide.slideUrl : `${backendUrl}${slide.slideUrl}`;
+                return (await axios.get(url, { responseType: "blob" })).data;
+              })
+            )
+          : null;
 
       const lectureObj = {
         id: lecture._id,
         title: lecture.title,
         course_id: id,
-        audio: audioRes.data,
-        audioMime: audioRes.data.type || lecture.audioMime,
-        slides: slideBlobs,
+        audio,
+        audioMime,
+        slides: lecture.slides.map((slide, i) => ({
+          slideNumber: slide.slideNumber ?? i + 1,
+          startTime: slide.startTime,
+          blob: slideBlobs?.[i] ?? existing?.slides?.[i]?.blob ?? null,
+        })),
+        parts: { media: have.media || !!parts.media, slides: have.slides || !!parts.slides },
       };
-      await addLecture(lectureObj);
+      if ((await addLecture(lectureObj)) === false) throw new Error("Storage full");
       await saveTranscriptOffline("audio", lecture);
-      setOfflineLectures((prev) => [...prev, lectureObj]);
-      toast.success("Audio+Slide Lecture saved offline!");
+      setOfflineLectures((prev) => [...prev.filter((l) => l.id !== lectureObj.id), lectureObj]);
+      toast.success(t("savedForOffline"));
     } catch (err) {
       console.error("Download lecture failed:", err);
-      toast.error("Failed to save lecture offline.");
+      toast.error(t("downloadFailed"));
     } finally {
       setDownloading((prev) => ({ ...prev, [lecture._id]: false }));
     }
@@ -255,7 +245,6 @@ const CourseLectures = () => {
 
               {/* Audio Lectures (Online) */}
         <AudioLectureList
-          selectedAudioLecture={selectedAudioLecture}
           AudioLectureloading={AudioLectureloading}
           handleOfflineDownload={handleOfflineDownload}
           AudioLectures={AudioLectures}
@@ -294,7 +283,6 @@ const CourseLectures = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
               {lectures.map((video) => {
-                const isDownloaded = downloadedIds.has(video._id);
                 return (
                   <div
                     key={video._id}
@@ -320,28 +308,14 @@ const CourseLectures = () => {
                         >
                           {t("watch")}
                         </button>
-                        {!isDownloaded && (
-                          <button
-                            onClick={() =>
-                              handleDownload(video.url, video._id, video.title)
-                            }
-                            disabled={downloading[video._id]}
-                            className="flex items-center cursor-pointer justify-center gap-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 px-4 rounded-full font-medium shadow-sm transition"
-                          >
-                            {downloading[video._id] ? (
-                              t("downloading")
-                            ) : (
-                              <>
-                                <Download className="w-4 h-4" /> {t("download")}
-                              </>
-                            )}
-                          </button>
-                        )}
-                        {isDownloaded && (
-                          <span className="flex items-center gap-1 text-green-600 bg-green-50 border border-green-200 px-4 py-2 rounded-full text-sm font-medium">
-                            <CheckCircle className="w-4 h-4" /> {t("saved")}
-                          </span>
-                        )}
+                        <DownloadMenu
+                          lectureType="video"
+                          lecture={video}
+                          options={downloadOptions("video", video)}
+                          stored={videoParts.get(video._id) || null}
+                          busy={!!downloading[video._id]}
+                          onDownload={(parts) => handleDownload(video, parts)}
+                        />
                       </div>
                     </div>
                   </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { BACKEND_URL as backendUrl } from "../../config";
@@ -9,6 +9,9 @@ import TranscriptPanel from "../../components/student/TranscriptPanel";
 import NotesPanel from "../../components/student/NotesPanel";
 import ResumeBanner from "../../components/student/ResumeBanner";
 import useLectureProgress from "../../hooks/useLectureProgress";
+import ModeSwitch from "../../components/student/ModeSwitch";
+import ReadingView from "../../components/student/ReadingView";
+import { buildReadingBlocks } from "../../lib/reading";
 import {
   ChevronLeft,
   Loader2,
@@ -50,13 +53,15 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
+  // L2 — "play" (listen with slides) or "read" (slides + notes + what was said, no audio)
+  const [mode, setMode] = useState("play");
   const audioRef = useRef(null);
   const slideContainerRef = useRef(null);
 
   const slides = lecture?.slides || [];
 
   // C6 — progress and "continue from…" (waits for the lecture, so the server's position is known)
-  const { resumeAt, dismissResume, handlers: progress } = useLectureProgress({
+  const { resumeAt, dismissResume, markTextComplete, handlers: progress } = useLectureProgress({
     lectureType: "audio",
     lectureId: lecture ? id : null,
     courseId: lecture?.course_id,
@@ -72,17 +77,20 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
         setLoading(true);
         try {
           // --- 1️⃣ Try Offline (IndexedDB)
+          // A copy saved without audio is only used offline; online, the full lecture streams
           const localLecture = await getLectureById(id);
-          if (localLecture) {
+          if (localLecture && (localLecture.audio || !navigator.onLine)) {
             console.log("📦 Loaded offline lecture:", localLecture.title);
 
             const audioUrl = makeBlobUrl(localLecture.audio, localLecture.audioMime || "audio/webm");
-            const slidesWithUrls = (localLecture.slides || []).map((s) => ({
+            const slidesWithUrls = (localLecture.slides || []).map((s, i) => ({
               ...s,
+              slideNumber: s.slideNumber ?? i + 1, // older downloads didn't store it
               slideUrl: makeBlobUrl(s.blob, "image/png"),
             }));
 
             setLecture({ ...localLecture, audio: audioUrl, slides: slidesWithUrls });
+            if (!audioUrl) setMode("read"); // saved as text only
             const stored = await getStoredTranscript("audio", id).catch(() => null);
             if (stored?.segments?.length) {
               setTranscript(stored);
@@ -192,6 +200,16 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
     if (audioRef.current) audioRef.current.currentTime = 0;
   }, [lecture]);
 
+  const readingBlocks = useMemo(
+    () => buildReadingBlocks({ lectureType: "audio", slides, segments: transcript?.segments || [], notes }),
+    [slides, transcript, notes]
+  );
+  const canRead = !!(transcript?.segments?.length || notes?.summary);
+  const listenFrom = (seconds) => {
+    pendingSeekRef.current = seconds; // the audio element seeks once it has loaded
+    setMode("play");
+  };
+
   // --- Loading state ---
   if (loading)
     return (
@@ -227,6 +245,22 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
         </div>
       )}
 
+      {!isFullscreen && (canRead || !lecture.audio) && (
+        <div className="flex justify-center mb-6">
+          <ModeSwitch mode={mode} onChange={setMode} canPlay={!!lecture.audio} canRead={canRead} />
+        </div>
+      )}
+      {!lecture.audio && <p className="text-center text-sm text-gray-500 mb-4">{t("noAudioDownloaded")}</p>}
+
+      {mode === "read" ? (
+        <ReadingView
+          blocks={readingBlocks}
+          notes={notes}
+          onListenFrom={lecture.audio ? listenFrom : null}
+          listenLabel={t("listenFromHere")}
+          onReachedEnd={markTextComplete}
+        />
+      ) : (
       <div
         className={`max-w-7xl mx-auto ${
           isFullscreen
@@ -360,6 +394,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

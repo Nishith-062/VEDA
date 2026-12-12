@@ -1,16 +1,18 @@
-import { Download, VideoIcon, CheckCircle } from "lucide-react";
+import { VideoIcon } from "lucide-react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { BACKEND_URL as backendUrl } from "../../config";
 import ProgressBar from "./ProgressBar";
+import DownloadMenu from "./DownloadMenu";
+import { downloadOptions, storedParts } from "../../lib/download";
+import { pickAudioUrl } from "../../lib/audio";
 
 export const AudioLectureList = ({
   AudioLectures = [],
   handleOfflineDownload,
   AudioLectureloading = false,
-  selectedAudioLecture = null,
   offlineLectures = [],
   downloading = {},
   progressFor = () => ({}),
@@ -18,7 +20,8 @@ export const AudioLectureList = ({
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  const downloadedAudioIds = new Set((offlineLectures || []).map((l) => l.id));
+  // What is already on this device, per lecture (L2: full, slides + text, or text only)
+  const stored = new Map((offlineLectures || []).map((l) => [l.id, storedParts(l)]));
 
   return (
     <section>
@@ -38,8 +41,7 @@ export const AudioLectureList = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 p-3">
           {AudioLectures.map((lecture) => {
-            const isDownloaded = downloadedAudioIds.has(lecture._id);
-            const isDownloading = downloading[lecture._id] || false;
+            const audioOpts = { usesOriginalAudio: pickAudioUrl(lecture) !== lecture.audio };
 
             return (
               <div
@@ -73,25 +75,15 @@ export const AudioLectureList = ({
                     {t("watch")}
                   </button>
 
-                  {isDownloaded ? (
-                    <span className="flex items-center gap-2 flex-1 justify-center bg-green-50 border border-green-200 text-green-600 py-2 m-3 rounded-full font-medium shadow-sm">
-                      <CheckCircle className="w-4 h-4" /> {t("saved")}
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => handleOfflineDownload(lecture)}
-                      disabled={isDownloading}
-                      className="flex-1 bg-gray-100 cursor-pointer hover:bg-gray-200 text-gray-700 py-2 m-3 rounded-full font-medium shadow-sm transition flex items-center justify-center gap-2"
-                    >
-                      {isDownloading ? (
-                        t("downloading")
-                      ) : (
-                        <>
-                          <Download className="w-4 h-4" /> {t("download")}
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <DownloadMenu
+                    lectureType="audio"
+                    lecture={lecture}
+                    options={downloadOptions("audio", lecture, audioOpts)}
+                    audioOpts={audioOpts}
+                    stored={stored.get(lecture._id) || null}
+                    busy={!!downloading[lecture._id]}
+                    onDownload={(parts) => handleOfflineDownload(lecture, parts)}
+                  />
                 </div>
               </div>
             );
