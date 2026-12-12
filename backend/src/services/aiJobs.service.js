@@ -2,7 +2,9 @@ import AiJob from "../models/aiJob.model.js";
 import AudioLecture from "../models/audioLecture.model.js";
 import Lecture from "../models/videoLecture.model.js";
 import Transcript from "../models/transcript.model.js";
+import LectureNotes from "../models/lectureNotes.model.js";
 import { SPEECH_AUDIO, uploadFileToCloudinary, removeFiles } from "./media.service.js";
+import { sendPushToUser } from "./push.service.js";
 
 // Job queue for the AI worker (docs/design.md §5.2). The backend never runs AI itself:
 // it queues jobs, hands them to a worker that polls /api/worker, and stores the results.
@@ -44,17 +46,43 @@ export const enqueueQuietly = async (...args) => {
 };
 
 // What the worker needs to run a job, so it never has to query anything else.
-// Returns null if the lecture no longer exists.
+// Returns { error } when the job can't run (lecture deleted, no transcript yet...).
 const buildInputs = async (job) => {
   const lecture = await lectureModel(job.lectureType).findById(job.lectureId).lean();
-  if (!lecture) return null;
+  if (!lecture) return { error: "Lecture no longer exists" };
   const mediaUrl = job.lectureType === "audio" ? lecture.audio : lecture.url;
+  const language = job.params?.language || lecture.language || "auto";
+
+  const needTranscript = async () => {
+    const t = await Transcript.findOne({ lectureType: job.lectureType, lectureId: job.lectureId }).lean();
+    return t?.segments?.length ? t : null;
+  };
 
   switch (job.type) {
     case "transcribe":
-      return { mediaUrl, language: job.params?.language || "auto" };
+      return { mediaUrl, language };
     case "transcode_audio":
       return { mediaUrl: lecture.audioOriginal || lecture.audio };
+    case "align_slides": {
+      const transcript = await needTranscript();
+      if (!transcript) return { error: "No transcript to align slides with" };
+      return {
+        language: transcript.language || language,
+        slides: (lecture.slides || []).map((s) => ({ slideNumber: s.slideNumber, slideUrl: s.slideUrl })),
+        segments: transcript.segments,
+      };
+    }
+    case "generate_notes": {
+      const transcript = await needTranscript();
+      if (!transcript) return { error: "No transcript to make notes from" };
+      return {
+        title: lecture.title,
+        lectureType: job.lectureType,
+        language: transcript.language || language,
+        segments: transcript.segments,
+        slides: (lecture.slides || []).map((s) => ({ slideNumber: s.slideNumber, startTime: s.startTime })),
+      };
+    }
     default:
       return { mediaUrl };
   }
@@ -88,11 +116,11 @@ export const claimJob = async (workerId, types) => {
     if (!job) return null;
 
     const inputs = await buildInputs(job);
-    if (inputs) return { job, inputs };
+    if (!inputs.error) return { job, inputs };
 
     await AiJob.updateOne(
       { _id: job._id },
-      { $set: { status: "failed", error: "Lecture no longer exists", lockedBy: null, finishedAt: new Date() } }
+      { $set: { status: "failed", error: inputs.error, lockedBy: null, finishedAt: new Date() } }
     );
   }
   return null;
@@ -169,13 +197,94 @@ const saveTranscodedAudio = async (job, result, file) => {
   }
 };
 
+// A4: the worker's suggested start time per slide. A lecture waiting for timings moves to
+// "review" for the teacher; a lecture the teacher already published only stores the suggestions.
+const saveSlideTiming = async (job, result) => {
+  if (job.lectureType !== "audio") throw new JobError(400, "align_slides is for audio lectures");
+  if (!Array.isArray(result?.slides)) throw new JobError(400, "slides must be an array");
+
+  const lecture = await AudioLecture.findById(job.lectureId);
+  if (!lecture) throw new JobError(400, "Lecture no longer exists");
+
+  const bySlide = new Map();
+  for (const s of result.slides) {
+    const start = Number(s?.startTime);
+    const confidence = Number(s?.confidence);
+    if (!Number.isFinite(start) || start < 0) throw new JobError(400, "startTime must be a number >= 0");
+    bySlide.set(Number(s.slideNumber), { start, confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0 });
+  }
+
+  const waiting = lecture.status === "processing";
+  for (const slide of lecture.slides) {
+    const suggestion = bySlide.get(slide.slideNumber);
+    if (!suggestion) continue;
+    slide.suggestedStartTime = suggestion.start;
+    slide.confidence = suggestion.confidence;
+    if (waiting) slide.startTime = suggestion.start;
+  }
+  if (waiting) lecture.status = "review";
+  await lecture.save();
+
+  if (waiting) {
+    await sendPushToUser(lecture.faculty_id, {
+      title: "Slide timings ready to review",
+      body: `"${lecture.title}" is ready. Check the slide timings and publish it.`,
+    });
+  }
+};
+
+const MAX_TEXT = 500;
+const cleanPoints = (list, max) =>
+  (Array.isArray(list) ? list : [])
+    .filter((p) => typeof p === "string" && p.trim())
+    .slice(0, max)
+    .map((p) => p.trim().slice(0, MAX_TEXT));
+
+// A2: AI notes. Notes the teacher has edited are never overwritten.
+const saveNotes = async (job, result) => {
+  if (typeof result?.summary !== "string" || !result.summary.trim())
+    throw new JobError(400, "summary is required");
+
+  const fields = {
+    language: String(result.language || "").slice(0, 10) || undefined,
+    model: String(result.model || "").slice(0, 100) || undefined,
+    summary: result.summary.trim().slice(0, 3000),
+    keyPoints: cleanPoints(result.keyPoints, 12),
+    sections: (Array.isArray(result.sections) ? result.sections : []).slice(0, 300).map((s) => ({
+      slideNumber: Number.isFinite(Number(s?.slideNumber)) ? Number(s.slideNumber) : undefined,
+      startTime: Number.isFinite(Number(s?.startTime)) ? Number(s.startTime) : undefined,
+      points: cleanPoints(s?.points, 8),
+    })),
+  };
+
+  const existing = await LectureNotes.findOne({ lectureType: job.lectureType, lectureId: job.lectureId });
+  if (existing?.editedByTeacher) return;
+  if (existing) {
+    Object.assign(existing, fields, { version: existing.version + 1 });
+    await existing.save();
+  } else {
+    await LectureNotes.create({ lectureType: job.lectureType, lectureId: job.lectureId, ...fields });
+  }
+};
+
 const RESULT_HANDLERS = {
   transcribe: saveTranscript,
   transcode_audio: saveTranscodedAudio,
+  align_slides: saveSlideTiming,
+  generate_notes: saveNotes,
 };
 
-// Jobs that should run once another finishes. Phase 4 adds align_slides / generate_notes.
-const NEXT_JOBS = {};
+// What to run once a job finishes:
+//   transcribe → align_slides (audio lecture waiting for timings) or generate_notes
+//   align_slides → nothing yet: notes are made when the teacher publishes (timings final)
+const nextJobs = async (job) => {
+  if (job.type !== "transcribe") return [];
+  if (job.lectureType === "audio") {
+    const lecture = await AudioLecture.findById(job.lectureId).select("status").lean();
+    if (lecture?.status === "processing") return ["align_slides"];
+  }
+  return ["generate_notes"];
+};
 
 export const completeJob = async (jobId, workerId, result, file) => {
   let job;
@@ -205,7 +314,7 @@ export const completeJob = async (jobId, workerId, result, file) => {
   job.finishedAt = new Date();
   await job.save();
 
-  for (const nextType of NEXT_JOBS[job.type] || []) {
+  for (const nextType of await nextJobs(job)) {
     await enqueueQuietly(nextType, job.lectureType, job.lectureId, job.params);
   }
   return job;
@@ -224,13 +333,17 @@ export const failJob = async (jobId, workerId, error, retryable) => {
 };
 
 // Teacher's "Retry": failed jobs of this lecture go back in the queue with fresh attempts.
-// If the lecture never had a transcription job (e.g. uploaded before Phase 3), one is queued.
+// With nothing failed, the next missing step is queued: a transcript (lectures from before
+// Phase 3), else notes.
 export const retryLectureJobs = async (lectureType, lectureId) => {
   const { modifiedCount } = await AiJob.updateMany(
     { lectureType, lectureId, status: "failed" },
     { $set: { status: "queued", attempts: 0, error: null, finishedAt: null } }
   );
-  if (!modifiedCount && !(await Transcript.exists({ lectureType, lectureId }))) {
+  if (modifiedCount) return;
+  if (!(await Transcript.exists({ lectureType, lectureId }))) {
     await enqueueJob("transcribe", lectureType, lectureId, { language: "auto" });
+  } else if (!(await LectureNotes.exists({ lectureType, lectureId }))) {
+    await enqueueJob("generate_notes", lectureType, lectureId);
   }
 };

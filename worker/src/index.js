@@ -1,6 +1,8 @@
 import { loadConfig } from "./config.js";
 import { createApi } from "./api.js";
 import { runOneJob } from "./runner.js";
+import { pingOllama } from "./tools/ollama.js";
+import { closeOcr } from "./tools/ocr.js";
 
 // VEDA AI worker. Polls the backend for jobs and runs them with local, free tools.
 //   npm start         keep running (Ctrl+C to stop)
@@ -10,6 +12,24 @@ const once = process.argv.includes("--once");
 const { config, problems } = loadConfig();
 if (problems.length) {
   console.error("Worker is not configured:\n  - " + problems.join("\n  - ") + "\nSee worker/README.md.");
+  process.exit(1);
+}
+
+// Notes need a running Ollama with the model pulled; without it, skip notes jobs this run
+if (config.jobTypes.includes("generate_notes")) {
+  const models = await pingOllama(config.ollamaUrl);
+  const wanted = config.ollamaModel.includes(":") ? config.ollamaModel : `${config.ollamaModel}:latest`;
+  if (!models) {
+    console.warn(`⚠ Ollama is not reachable at ${config.ollamaUrl}: skipping notes jobs this run.`);
+    config.jobTypes = config.jobTypes.filter((t) => t !== "generate_notes");
+  } else if (!models.includes(wanted)) {
+    console.warn(`⚠ Ollama has no model "${config.ollamaModel}" (run: ollama pull ${config.ollamaModel}): skipping notes jobs.`);
+    config.jobTypes = config.jobTypes.filter((t) => t !== "generate_notes");
+  }
+}
+
+if (!config.jobTypes.length) {
+  console.error("No job types left to run (see warnings above).");
   process.exit(1);
 }
 
@@ -59,4 +79,5 @@ while (!stop.signal.aborted) {
     idleMs = Math.min(idleMs * 2, config.maxIdleMs);
   }
 }
+await closeOcr();
 console.log("Worker stopped.");

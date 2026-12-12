@@ -3,7 +3,7 @@ import sharp from "sharp";
 import AudioLecture from "../models/audioLecture.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
 import { enqueueQuietly, LANGUAGES } from "../services/aiJobs.service.js";
-import { withTranscriptStatus } from "../services/transcript.service.js";
+import { withAiStatus } from "../services/transcript.service.js";
 import {
   SPEECH_AUDIO,
   transcodeSpeech,
@@ -55,22 +55,31 @@ const storeLectureAudio = async (audioFile) => {
   };
 };
 
-// POST /api/lectures/upload — slides (converted to WebP) + audio, synced by timestamps.
+// Students only see published lectures; older lectures have no status (= published).
+export const PUBLISHED = { status: { $nin: ["processing", "review"] } };
+
+// POST /api/lectures/upload — slides (converted to WebP) + audio.
+// Slide timings are either typed by the teacher (`timestamps`) or, with autoTiming=true,
+// suggested later by the AI worker and reviewed by the teacher before publishing (A4).
 export const uploadAudioLecture = async (req, res) => {
   const audioFile = req.files?.audio?.[0];
   const slideFiles = req.files?.slides || [];
 
   try {
     const { title, timestamps } = req.body;
+    const autoTiming = req.body.autoTiming === "true";
 
-    if (!title || !audioFile || !slideFiles.length || !timestamps)
+    if (!title || !audioFile || !slideFiles.length || (!autoTiming && !timestamps))
       return res.status(400).json({ message: "All fields are required" });
 
-    let parsedTimestamps;
-    try {
-      parsedTimestamps = JSON.parse(timestamps);
-    } catch {
-      return res.status(400).json({ message: "Timestamps must be a JSON array" });
+    let parsedTimestamps = [];
+    if (!autoTiming) {
+      try {
+        parsedTimestamps = JSON.parse(timestamps);
+        if (!Array.isArray(parsedTimestamps)) throw new Error();
+      } catch {
+        return res.status(400).json({ message: "Timestamps must be a JSON array" });
+      }
     }
 
     // Before any upload, so a wrong course never costs Cloudinary bandwidth
@@ -98,6 +107,13 @@ export const uploadAudioLecture = async (req, res) => {
     const audio = await storeLectureAudio(audioFile);
     const uploadedBytes = [audioFile, ...slideFiles].reduce((sum, f) => sum + f.size, 0);
 
+    // Until the AI suggests timings, space slides evenly so the review screen has a start
+    if (autoTiming) {
+      const step = audio.duration ? audio.duration / slides.length : 30;
+      slides.forEach((s, i) => (s.startTime = Math.round(i * step)));
+    }
+
+    const language = LANGUAGES.includes(req.body.language) ? req.body.language : "auto";
     const lecture = await AudioLecture.create({
       title,
       faculty_id: req.user._id,
@@ -106,10 +122,11 @@ export const uploadAudioLecture = async (req, res) => {
       originalSize: uploadedBytes / (1024 * 1024), // MB, same unit as video lectures
       ...audio,
       slides,
+      language,
+      status: autoTiming ? "processing" : "published",
     });
 
-    // Transcribed later by the AI worker
-    const language = LANGUAGES.includes(req.body.language) ? req.body.language : "auto";
+    // AI worker: transcript, then slide timing (auto) or notes (manual)
     await enqueueQuietly("transcribe", "audio", lecture._id, { language });
 
     res.status(201).json({
@@ -127,7 +144,7 @@ export const uploadAudioLecture = async (req, res) => {
 // GET /api/lectures/audio — all audio lectures.
 export const getAudioLectures = async (req, res) => {
   try {
-    const lectures = await AudioLecture.find();
+    const lectures = await AudioLecture.find(PUBLISHED);
     res.status(200).json({ message: "Successfully retrieved audio lectures", data: lectures });
   } catch (err) {
     console.error("🔥 Fetch Error:", err);
@@ -142,10 +159,10 @@ export const getAudioLectureById = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id))
       return res.status(400).json({ message: "Invalid lecture ID" });
 
-    const lecture = await AudioLecture.findById(id).lean();
+    const lecture = await AudioLecture.findOne({ _id: id, ...PUBLISHED }).lean();
     if (!lecture) return res.status(404).json({ message: "Lecture not found" });
 
-    const [withStatus] = await withTranscriptStatus("audio", [lecture]);
+    const [withStatus] = await withAiStatus("audio", [lecture]);
     res.status(200).json({ message: "Successfully fetched lecture by ID", data: withStatus });
   } catch (err) {
     console.error("🔥 Fetch by ID Error:", err);

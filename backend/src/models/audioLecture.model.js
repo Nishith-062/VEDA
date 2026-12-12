@@ -4,6 +4,9 @@ const slideSchema = new mongoose.Schema({
   slideNumber: { type: Number, required: true },
   slideUrl: { type: String, required: true },
   startTime: { type: Number, required: true },
+  // Automatic slide timing (A4): the AI's suggestion and how sure it is (0-1)
+  suggestedStartTime: { type: Number },
+  confidence: { type: Number },
 });
 
 const lectureSchema = new mongoose.Schema({
@@ -28,6 +31,9 @@ const lectureSchema = new mongoose.Schema({
   duration: {
     type: Number,
   },
+  // processing → review → published (A4). Older lectures have no status = published.
+  status: { type: String, enum: ["processing", "review", "published"] },
+  language: { type: String, enum: ["auto", "hi", "en"], default: "auto" },
   audio: { type: String, required: true }, // speech-optimised Opus/WebM when transcoding worked
   audioMime: { type: String }, // e.g. "audio/webm; codecs=opus"; missing on older lectures
   audioBytes: { type: Number },

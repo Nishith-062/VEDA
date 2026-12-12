@@ -3,11 +3,20 @@ import axios from "axios";
 import { BACKEND_URL as backendUrl } from "../../config";
 import { getCourseLectures, getCourseAudioLectures } from "../../api/student.api";
 import { pickAudioUrl } from "../../lib/audio";
-import { getTranscript } from "../../api/lecture.api";
-import { saveTranscript } from "../../lib/videoDB";
+import { getTranscript, getNotes } from "../../api/lecture.api";
+import { saveTranscript, saveNotesOffline } from "../../lib/videoDB";
 
-// Saves a lecture's transcript for offline search, when one is ready. Never fails the download.
+// Saves a lecture's transcript (for offline search) and AI notes, when ready.
+// Never fails the download.
 const saveTranscriptOffline = async (lectureType, lecture) => {
+  if (lecture?.notes?.status === "ready") {
+    try {
+      const { data } = await getNotes(lectureType, lecture._id, lecture.notes.version);
+      await saveNotesOffline(data);
+    } catch {
+      // hidden by the teacher, or not available
+    }
+  }
   if (lecture?.transcript?.status !== "ready") return;
   try {
     const { data } = await getTranscript(lectureType, lecture._id, lecture.transcript.version);

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Transcript from "../models/transcript.model.js";
 import AudioLecture from "../models/audioLecture.model.js";
 import Lecture from "../models/videoLecture.model.js";
-import { toVtt, withTranscriptStatus } from "../services/transcript.service.js";
+import { toVtt, withAiStatus } from "../services/transcript.service.js";
 import { lectureModel, retryLectureJobs } from "../services/aiJobs.service.js";
 
 const LECTURE_TYPES = ["audio", "video"];
@@ -59,7 +59,7 @@ export const getTeacherLectures = async (req, res) => {
   try {
     const [audio, video] = await Promise.all([
       AudioLecture.find({ faculty_id: req.user._id })
-        .select("title course_name createdAt")
+        .select("title course_name status createdAt")
         .sort({ createdAt: -1 })
         .limit(50)
         .lean(),
@@ -70,8 +70,8 @@ export const getTeacherLectures = async (req, res) => {
         .lean(),
     ]);
     const lectures = [
-      ...(await withTranscriptStatus("audio", audio)).map((l) => ({ ...l, lectureType: "audio" })),
-      ...(await withTranscriptStatus("video", video)).map((l) => ({ ...l, lectureType: "video" })),
+      ...(await withAiStatus("audio", audio)).map((l) => ({ ...l, lectureType: "audio" })),
+      ...(await withAiStatus("video", video)).map((l) => ({ ...l, lectureType: "video" })),
     ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     res.status(200).json({ lectures });

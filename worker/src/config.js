@@ -14,11 +14,13 @@ export const loadConfig = (env = process.env) => {
     backendUrl: (env.BACKEND_URL || "").replace(/\/$/, ""),
     workerToken: env.WORKER_TOKEN || "",
     workerId: env.WORKER_ID || os.hostname(),
-    jobTypes: list(env.JOB_TYPES, ["transcribe", "transcode_audio"]),
+    jobTypes: list(env.JOB_TYPES, ["transcribe", "transcode_audio", "align_slides", "generate_notes"]),
     whisperBin: env.WHISPER_BIN || "",
     whisperModel: env.WHISPER_MODEL || "",
     whisperThreads: Number(env.WHISPER_THREADS) || Math.min(8, os.cpus().length || 4),
     ffmpegPath: env.FFMPEG_PATH || "",
+    ollamaUrl: (env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/$/, ""),
+    ollamaModel: env.OLLAMA_MODEL || "",
     pollMs: (Number(env.POLL_SECONDS) || 30) * 1000,
     maxIdleMs: 5 * 60 * 1000,
     heartbeatMs: 2 * 60 * 1000,
@@ -31,6 +33,9 @@ export const loadConfig = (env = process.env) => {
   if (config.jobTypes.includes("transcribe")) {
     if (!config.whisperBin || !fs.existsSync(config.whisperBin)) problems.push(`WHISPER_BIN not found: "${config.whisperBin}"`);
     if (!config.whisperModel || !fs.existsSync(config.whisperModel)) problems.push(`WHISPER_MODEL not found: "${config.whisperModel}"`);
+  }
+  if (config.jobTypes.includes("generate_notes") && !config.ollamaModel) {
+    problems.push("OLLAMA_MODEL is not set (needed for generate_notes; or remove it from JOB_TYPES)");
   }
   return { config, problems };
 };
