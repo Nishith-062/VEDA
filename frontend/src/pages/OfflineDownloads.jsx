@@ -4,6 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { CheckCircle, Video as VideoIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import OfflineSearch from "../components/student/OfflineSearch";
+import { storedParts } from "../lib/download";
+
+// L2 — a lecture saved without its audio/video opens in reading mode
+const TextOnlyBadge = ({ label }) => (
+  <span className="self-start mb-2 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+    {label}
+  </span>
+);
 
 export default function OfflineDownloads() {
   const [videos, setVideos] = useState([]);
@@ -81,22 +89,26 @@ export default function OfflineDownloads() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Offline Videos */}
           {/* Videos open in the video page, which records progress and shows notes (V1) */}
-          {videos.map((video) => (
-            <div key={video.id} className="bg-white border rounded-2xl p-4 shadow-sm flex flex-col">
-              <div className="w-full h-40 rounded-lg mb-3 bg-gray-100 flex items-center justify-center">
-                <VideoIcon className="w-10 h-10 text-indigo-400" />
+          {videos.map((video) => {
+            const hasMedia = storedParts(video).media;
+            return (
+              <div key={video.id} className="bg-white border rounded-2xl p-4 shadow-sm flex flex-col">
+                <div className="w-full h-40 rounded-lg mb-3 bg-gray-100 flex items-center justify-center">
+                  <VideoIcon className="w-10 h-10 text-indigo-400" />
+                </div>
+                {!hasMedia && <TextOnlyBadge label={t("savedTextOnly")} />}
+                <h2 className="font-semibold text-gray-800 line-clamp-2 mb-4">
+                  {video.title || t("untitledVideo")}
+                </h2>
+                <button
+                  onClick={() => navigate(`/student/video/${video.id}`)}
+                  className="mt-auto bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-full shadow-sm transition"
+                >
+                  {hasMedia ? t("watch") : t("readMode")}
+                </button>
               </div>
-              <h2 className="font-semibold text-gray-800 line-clamp-2 mb-4">
-                {video.title || t("untitledVideo")}
-              </h2>
-              <button
-                onClick={() => navigate(`/student/video/${video.id}`)}
-                className="mt-auto bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-full shadow-sm transition"
-              >
-                {t("watch")}
-              </button>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Offline Audio + Slide Lectures */}
           {audioLectures.map((lecture) => (
@@ -112,6 +124,9 @@ export default function OfflineDownloads() {
                   onLoad={(e) => URL.revokeObjectURL(e.currentTarget.src)}
                 />
               )}
+              {!storedParts(lecture).media && (
+                <TextOnlyBadge label={storedParts(lecture).slides ? t("savedSlidesText") : t("savedTextOnly")} />
+              )}
               <h3 className="font-semibold text-gray-800 line-clamp-2 mb-4">
                 {lecture.title || t("untitledLecture")}
               </h3>
@@ -119,9 +134,9 @@ export default function OfflineDownloads() {
                 onClick={() =>
                   navigate(`/student/Audiolecture/${lecture.id || lecture._id}`)
                 }
-                className="bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-full shadow-sm transition"
+                className="mt-auto bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-full shadow-sm transition"
               >
-                {t("listen")}
+                {storedParts(lecture).media ? t("listen") : t("readMode")}
               </button>
             </div>
           ))}

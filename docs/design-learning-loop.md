@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Phase 5 implemented (`feature/progress-tracking`): S1, C6, V1. Phases 6–8 not started |
+| **Status** | Phase 5 implemented (`feature/progress-tracking`): S1, C6, V1. Phase 6 implemented (`feature/text-only-mode`): L2. Phases 7–8 not started |
 | **Date** | 2026-12-12 |
 | **Scope** | S1, C6, V1, L2, A5, A8 (from the backlog in [design.md §11](design.md#11-backlog-designed-later)) |
 | **Builds on** | [design.md](design.md) Phases 1–4: AI worker, transcripts (A1), notes (A2), slide timing (A4), IndexedDB offline store |
@@ -298,6 +298,22 @@ POST /api/students/sync
 - **Video lectures.** One block per notes section (time-based parts), with that part's transcript.
 - Reaching the last block (`IntersectionObserver`) marks the lecture completed with `via: "text"` (C6).
 - Offline search (A3) already works on text-only downloads, because it only needs the transcript.
+
+**Implementation notes (Phase 6)**
+- **Measured size.** A 1-hour transcript (9,000 words in 600 segments) is ~73 KB of JSON but **~29 KB gzipped**, as the server sends it. With notes, a 1-hour text-only download is about 30–35 KB. The test used random words, which compress worse than real speech, so real lectures should be smaller. The menu estimates text at 4 bytes per word, plus 1 KB for the transcript and 3 KB for notes.
+- **Sizes in lecture lists.** Student lecture lists now include `audioBytes`, `slideBytes`, `originalSize` (audio) and `compressedSize` (video). The transcript status includes `words`. New uploads store `slideBytes`. For older lectures, run `npm run backfill:slide-bytes` in `backend/`, which reads sizes with HEAD requests; until then the menu estimates 60 KB per slide.
+- **Online first.** A copy saved without media is used only while offline. Online, the player streams the full lecture, so a text-only download never stops a student from listening.
+- **Partial downloads.** IndexedDB records gain `parts: { media, slides }`; records saved before Phase 6 count as full. Upgrading downloads only the missing parts and keeps the transcript, notes and progress. Audio-lecture records now also store each slide's `slideNumber`. Older downloads lacked it, so notes per slide didn't show offline; the player now falls back to the slide's position.
+- **Reading completion.** Reaching the end of the reading view counts only after the view has been open for 15 s, so opening a short lecture doesn't complete it by accident.
+- **Text only for videos.** Videos have one block per notes section, or per 2 minutes of transcript when there are no notes.
+- **Bundle size.** The new JavaScript is ~4.3 KB gzipped.
+- **Verified end-to-end in Chrome (24/24 checks)**, with the phone reporting a 2G connection:
+  - the menu showed sizes and preselected Text only;
+  - the download fetched no audio or images;
+  - offline, the lecture opened in the reading view, and reading to the end completed it;
+  - the completion synced when the connection came back;
+  - "Add audio" downloaded only the audio and slides;
+  - "Listen from here" opened the audio at that slide.
 
 **Acceptance criteria**
 - A text-only download of a 1-hour lecture is ≤ 100 KB and opens in airplane mode.

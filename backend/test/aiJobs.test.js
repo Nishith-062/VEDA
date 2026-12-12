@@ -220,7 +220,7 @@ describe("transcripts", () => {
     assert.match(text, /00:00:04\.200 --> 00:00:09\.000/);
 
     const lecture = await api("GET", `/lectures/audio/${lectureId}`, { token });
-    assert.deepEqual(lecture.data.data.transcript, { status: "ready", version: 1 });
+    assert.deepEqual(lecture.data.data.transcript, { status: "ready", version: 1, words: 9 });
   });
 
   test("transcripts need a login", async () => {

@@ -38,6 +38,7 @@ const lectureSchema = new mongoose.Schema({
   audioMime: { type: String }, // e.g. "audio/webm; codecs=opus"; missing on older lectures
   audioBytes: { type: Number },
   audioOriginal: { type: String }, // the file as uploaded, for browsers that can't play Opus
+  slideBytes: { type: Number }, // total size of the WebP slides, for download size estimates (L2)
   slides: [slideSchema], // must match backend 'slides'
   createdAt: { type: Date, default: Date.now },
 });

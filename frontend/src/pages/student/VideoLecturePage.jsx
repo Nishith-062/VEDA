@@ -9,10 +9,13 @@ import useLectureProgress from "../../hooks/useLectureProgress";
 import TranscriptPanel from "../../components/student/TranscriptPanel";
 import NotesPanel from "../../components/student/NotesPanel";
 import ResumeBanner from "../../components/student/ResumeBanner";
+import ModeSwitch from "../../components/student/ModeSwitch";
+import ReadingView from "../../components/student/ReadingView";
+import { buildReadingBlocks } from "../../lib/reading";
 
 // V1 — video lectures play inside VEDA (docs/design-learning-loop.md), so progress, notes,
 // the transcript and captions work for videos too. A downloaded copy is used when there is
-// one (no data used), otherwise the video streams.
+// one (no data used), otherwise the video streams. Saved as text only (L2), it opens to read.
 export default function VideoLecturePage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -28,6 +31,7 @@ export default function VideoLecturePage() {
   const [notes, setNotes] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState("play"); // L2: "play" (watch) or "read"
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +56,7 @@ export default function VideoLecturePage() {
         setSrc(online.url);
       }
       setLecture(online || (local ? { _id: id, title: local.title, course_id: local.course_id } : null));
-      setLoading(false);
+      if (!blob && !online?.url) setMode("read"); // saved as text only, and offline
 
       // Transcript and notes: from the server when ready, else the copies saved with the download
       const fromServer = online?.transcript?.status === "ready";
@@ -66,6 +70,7 @@ export default function VideoLecturePage() {
           ? await getNotes("video", id, online.notes.version).then((r) => r.data).catch(() => null)
           : await getStoredNotes("video", id).catch(() => null);
       if (!cancelled && notesData?.summary && !notesData.hidden) setNotes(notesData);
+      if (!cancelled) setLoading(false);
     })();
 
     return () => {
@@ -81,7 +86,7 @@ export default function VideoLecturePage() {
   );
   useEffect(() => () => captionsUrl && URL.revokeObjectURL(captionsUrl), [captionsUrl]);
 
-  const { resumeAt, dismissResume, handlers } = useLectureProgress({
+  const { resumeAt, dismissResume, markTextComplete, handlers } = useLectureProgress({
     lectureType: "video",
     lectureId: lecture ? id : null,
     courseId: lecture?.course_id,
@@ -104,6 +109,16 @@ export default function VideoLecturePage() {
     }
   };
 
+  const readingBlocks = useMemo(
+    () => buildReadingBlocks({ lectureType: "video", segments: transcript?.segments || [], notes }),
+    [transcript, notes]
+  );
+  const canRead = readingBlocks.length > 0 || !!notes?.summary;
+  const watchFrom = (seconds) => {
+    pendingSeekRef.current = seconds; // the video seeks once it has loaded
+    setMode("play");
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen bg-gray-50">
@@ -112,7 +127,7 @@ export default function VideoLecturePage() {
     );
   }
 
-  if (!lecture || !src) {
+  if (!lecture || (!src && !canRead)) {
     return (
       <div className="flex flex-col gap-4 justify-center items-center h-screen bg-gray-100 text-gray-600 px-6 text-center">
         <p>{t("videoNotAvailable")}</p>
@@ -136,6 +151,22 @@ export default function VideoLecturePage() {
         <h1 className="text-2xl font-bold text-gray-900 truncate">{lecture.title}</h1>
       </div>
 
+      {canRead && (
+        <div className="flex justify-center mb-6">
+          <ModeSwitch mode={mode} onChange={setMode} canPlay={!!src} canRead={canRead} playKey="watch" />
+        </div>
+      )}
+      {!src && <p className="text-center text-sm text-gray-500 mb-4">{t("noVideoDownloaded")}</p>}
+
+      {mode === "read" ? (
+        <ReadingView
+          blocks={readingBlocks}
+          notes={notes}
+          onListenFrom={src ? watchFrom : null}
+          listenLabel={t("watchFromHere")}
+          onReachedEnd={markTextComplete}
+        />
+      ) : (
       <div className="max-w-7xl mx-auto grid lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
           {resumeAt != null && (
@@ -187,6 +218,7 @@ export default function VideoLecturePage() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
