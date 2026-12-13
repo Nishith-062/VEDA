@@ -414,5 +414,14 @@
   "insightsReason_lowScore": "Low quiz scores",
   "insightsNobodyBehind": "Nobody needs attention right now.",
   "insightsNoStudents": "No students in this course's department yet.",
-  "insightsScoreNote": "Quiz scores are practice results from each student's first attempt; students can see the answers while practising."
+  "insightsScoreNote": "Quiz scores are practice results from each student's first attempt; students can see the answers while practising.",
+  "lectureNoAccess": "This lecture isn't part of your courses, or it has been removed.",
+  "lectureNotAvailable": "This lecture isn't downloaded and couldn't be loaded. Check your connection and try again.",
+  "viewLectures": "View Lectures",
+  "noCoursesAvailable": "No courses available yet.",
+  "offlineCoursesNotice": "You're offline, so your courses can't be loaded. Lectures you downloaded are in your Offline Library.",
+  "errServer": "Something went wrong on the server. Please try again later.",
+  "errNetwork": "Couldn't reach the server. Check your connection and try again.",
+  "liveStartFailed": "Unable to start the live class",
+  "backToLiveClasses": "Back to live classes"
 }

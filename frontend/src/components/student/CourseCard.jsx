@@ -53,7 +53,7 @@ const share = progress?.total ? Math.round((progress.done / progress.total) * 10
         className="w-full bg-indigo-600 text-white font-medium py-2.5 rounded-lg hover:bg-indigo-700 transition-colors"
         onClick={()=>navigate(`/student/lectures/${courseId}`)}
       >
-        View Lectures
+        {t("viewLectures")}
       </button>
     </div>
   );}

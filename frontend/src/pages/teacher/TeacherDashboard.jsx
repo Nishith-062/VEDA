@@ -9,6 +9,7 @@ import useCoursePicker from "../../hooks/useCoursePicker";
 import CourseSelect from "../../components/teacher/CourseSelect";
 import LectureLanguageSelect from "../../components/teacher/LectureLanguageSelect";
 import LectureAiStatus from "../../components/teacher/LectureAiStatus";
+import { errorText } from "../../lib/errors";
 
 export default function TeacherDashboard() {
   const { t } = useTranslation();
@@ -56,11 +57,7 @@ export default function TeacherDashboard() {
         );
       }
     } catch (error) {
-      setMessage(
-        t("uploadError", {
-          error: error.response?.data?.error || error.message,
-        })
-      );
+      setMessage(t("uploadError", { error: errorText(error, t) }));
     } finally {
       setUploading(false);
     }
