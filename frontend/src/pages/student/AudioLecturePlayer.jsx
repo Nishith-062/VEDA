@@ -333,7 +333,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
             onClick={toggleFullscreen}
             className={`absolute top-4 right-4 p-2 rounded-full transition-colors z-10 ${
               isFullscreen
-                ? "text-white bg-black bg-opacity-50 hover:bg-opacity-75"
+                ? "text-white bg-black/50 hover:bg-black/75"
                 : "text-gray-900 bg-white shadow-lg hover:bg-gray-100"
             }`}
             title={isFullscreen ? "Exit Fullscreen (Esc)" : "View Fullscreen"}

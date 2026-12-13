@@ -1,7 +1,7 @@
 import {X} from 'lucide-react'
 export default function DepartmentModal({ type, faculty = [], formData, setFormData, onClose, onSubmit }) {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
       <div className="bg-white p-6 rounded-2xl shadow-lg w-[400px] relative">
         <button
           onClick={onClose}

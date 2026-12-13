@@ -241,7 +241,8 @@ export default function TeacherDashboard() {
                       type="file"
                       accept="video/*"
                       onChange={handleFileChange}
-                      required
+                      // Not `required`: the browser can't show its message on a hidden
+                      // input and would silently block the form; handleSubmit checks instead
                       className="hidden"
                       id="video-upload"
                     />
