@@ -1,5 +1,6 @@
 import College from "../models/college.model.js";
 import Department from "../models/department.model.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // GET /api/public/colleges — colleges and their departments for the signup form.
 // Small, rarely changes, so browsers may cache it for an hour.
@@ -18,6 +19,6 @@ export const getColleges = async (req, res) => {
     res.set("Cache-Control", "public, max-age=3600");
     res.status(200).json({ colleges: [...byCollege.values()] });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

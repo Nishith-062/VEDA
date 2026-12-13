@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import LectureNotes from "../models/lectureNotes.model.js";
 import { lectureModel } from "../services/aiJobs.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // A2 — AI notes. Students read them; the lecture's teacher can edit or hide them.
 
@@ -34,7 +35,7 @@ export const getNotes = async (req, res) => {
     res.set("Cache-Control", versioned ? "private, max-age=31536000, immutable" : "no-cache");
     res.status(200).json(publicFields(notes));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -64,7 +65,7 @@ export const updateNotes = async (req, res) => {
     await notes.save();
     res.status(200).json(publicFields(notes));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -79,6 +80,6 @@ export const setNotesVisibility = async (req, res) => {
     await notes.save();
     res.status(200).json({ hidden: notes.hidden, version: notes.version });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

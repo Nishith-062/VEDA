@@ -4,6 +4,7 @@ import AiJob from "../models/aiJob.model.js";
 import LectureNotes from "../models/lectureNotes.model.js";
 import Transcript from "../models/transcript.model.js";
 import { enqueueQuietly } from "../services/aiJobs.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // A4 — the teacher checks the AI's slide timings, adjusts them and publishes.
 // All three endpoints only work for the lecture's own teacher.
@@ -34,7 +35,7 @@ export const getReview = async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -57,7 +58,7 @@ export const saveTimings = async (req, res) => {
     await lecture.save();
     res.status(200).json({ message: "Timings saved", slides: lecture.slides });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -83,6 +84,6 @@ export const publishLecture = async (req, res) => {
 
     res.status(200).json({ message: "Lecture published" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

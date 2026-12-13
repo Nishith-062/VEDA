@@ -5,6 +5,7 @@ import Transcript from "../models/transcript.model.js";
 import AiJob from "../models/aiJob.model.js";
 import { lectureModel, enqueueJob } from "../services/aiJobs.service.js";
 import { LIMITS, normalizeQuestion, questionErrors, publicQuestion } from "../services/quiz.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // A5 — practice quizzes. The lecture's teacher reviews, edits and publishes the AI draft;
 // students only get the published version.
@@ -59,7 +60,7 @@ export const getQuizDraft = async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.status(200).json(await editorView(req, lecture, quiz));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -101,7 +102,7 @@ export const saveQuizDraft = async (req, res) => {
     await quiz.save();
     res.status(200).json(await editorView(req, lecture, quiz.toObject()));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -139,7 +140,7 @@ export const publishQuiz = async (req, res) => {
     res.status(200).json(await editorView(req, lecture, quiz.toObject()));
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ message: "The quiz was published at the same time elsewhere. Reload and try again." });
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -154,7 +155,7 @@ export const setQuizVisibility = async (req, res) => {
     await quiz.save();
     res.status(200).json(await editorView(req, lecture, quiz.toObject()));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -171,7 +172,7 @@ export const generateQuiz = async (req, res) => {
     const quiz = await Quiz.findOne(quizKey(req)).lean();
     res.status(202).json(await editorView(req, lecture, quiz));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -191,6 +192,6 @@ export const getQuiz = async (req, res) => {
       questions: quiz.published.questions.map(publicQuestion),
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

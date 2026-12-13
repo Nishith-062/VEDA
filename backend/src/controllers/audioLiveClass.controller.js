@@ -4,6 +4,7 @@ import AudioLiveClass from "../models/audioLiveClass.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
 import cloudinary from "../config/cloudinary.js";
 import { wsUrl, createRoom, deleteRoom, createAccessToken } from "../config/livekit.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 const MAX_PAGES = 10;
 
@@ -65,11 +66,7 @@ export const scheduleAudioLiveClass = async (req, res) => {
       class: newClass,
     });
   } catch (err) {
-    console.error("Error in scheduleAudioLiveClass:", err);
-    return res.status(500).json({
-      success: false,
-      error: err.message,
-    });
+    return sendServerError(res, err, { success: false });
   } finally {
     // Always remove the temp PDF, whatever happened above
     if (pdfPath && fs.existsSync(pdfPath)) fs.unlinkSync(pdfPath);
@@ -85,7 +82,7 @@ export const getTeacherAudioClasses = async (req, res) => {
     });
     res.json({ success: true, classes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -95,7 +92,7 @@ export const getAudioLiveClasses = async (req, res) => {
     const classes = await AudioLiveClass.find({}).populate("faculty_id", "fullName email");
     res.json({ success: true, classes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -127,7 +124,7 @@ export const startAudioClass = async (req, res) => {
       class: liveClass,
     });
   } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
+    sendServerError(res, e, { success: false });
   }
 };
 
@@ -147,7 +144,7 @@ export const endAudioClass = async (req, res) => {
 
     res.json({ success: true, class: liveClass });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -178,7 +175,6 @@ export const joinAudioClass = async (req, res) => {
       class: liveClass,
     });
   } catch (e) {
-    console.error("Error joining class:", e);
-    res.status(500).json({ success: false, message: e.message });
+    sendServerError(res, e, { success: false });
   }
 };

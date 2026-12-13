@@ -1,6 +1,7 @@
 import LiveClass from "../models/liveClass.model.js";
 import { resolveTeacherCourse } from "../services/course.service.js";
 import { wsUrl, createRoom, deleteRoom, createAccessToken } from "../config/livekit.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // Teacher: schedule a new video live class.
 export const scheduleClass = async (req, res) => {
@@ -24,7 +25,7 @@ export const scheduleClass = async (req, res) => {
 
     res.status(201).json({ success: true, class: newClass });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -37,7 +38,7 @@ export const getTeacherClasses = async (req, res) => {
     });
     res.json({ success: true, classes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -68,7 +69,7 @@ export const startClass = async (req, res) => {
       class: liveClass,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -88,7 +89,7 @@ export const endClass = async (req, res) => {
 
     res.json({ success: true, class: liveClass });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -98,7 +99,7 @@ export const getClasses = async (req, res) => {
     const classes = await LiveClass.find({}).populate("faculty_id", "fullName email");
     res.json({ success: true, classes });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };
 
@@ -129,6 +130,6 @@ export const joinClass = async (req, res) => {
       class: liveClass,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error, { success: false });
   }
 };

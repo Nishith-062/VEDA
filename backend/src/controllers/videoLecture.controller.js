@@ -8,6 +8,7 @@ import { withProgress } from "../services/progress.service.js";
 import { withQuiz } from "../services/quiz.service.js";
 import { compressVideo, uploadFileToCloudinary, removeFiles } from "../services/media.service.js";
 import { UPLOAD_DIR } from "../middleware/upload.middleware.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 const COMPRESSED_DIR = path.join(UPLOAD_DIR, "compressed");
 
@@ -28,8 +29,12 @@ export const uploadVideoLecture = async (req, res) => {
       if (!fs.existsSync(COMPRESSED_DIR)) fs.mkdirSync(COMPRESSED_DIR, { recursive: true });
       await compressVideo(inputPath, outputPath);
     } catch (err) {
-      console.error(err);
-      return res.status(500).json({ success: false, error: "Compression failed: " + err.message });
+      // ffmpeg is bundled, so this is almost always a broken or unsupported file
+      console.error("Video compression failed:", err);
+      return res.status(422).json({
+        success: false,
+        error: "This video couldn't be processed. Check that the file is a working .mp4 video and try again.",
+      });
     }
 
     const compressedSize = fs.statSync(outputPath).size;
@@ -52,7 +57,7 @@ export const uploadVideoLecture = async (req, res) => {
 
     res.status(200).json({ success: true, url: uploaded.url });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    sendServerError(res, err, { success: false });
   } finally {
     removeFiles(outputPath, inputPath);
   }
@@ -69,6 +74,6 @@ export const getVideoLectureById = async (req, res) => {
     if (req.user.role === "Student") [lecture] = await withQuiz(req.user._id, "video", [lecture]);
     res.status(200).json({ data: lecture });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

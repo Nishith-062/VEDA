@@ -1,5 +1,6 @@
 import PushSubscription from "../models/pushSubscription.model.js";
 import webpush from "../config/webpush.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // POST /api/notifications/subscribe — save or update the logged-in user's push subscription.
 export const subscribe = async (req, res) => {
@@ -28,16 +29,11 @@ export const subscribe = async (req, res) => {
 
     return res.status(200).json({ message: "Subscribed successfully" });
   } catch (error) {
-    console.error("❌ Subscribe error:", error);
-
     if (error.code === 11000) {
       return res.status(409).json({ message: "Subscription already exists" });
     }
 
-    return res.status(500).json({
-      message: "Not able to subscribe notifications",
-      error: error.message,
-    });
+    return sendServerError(res, error);
   }
 };
 
@@ -68,7 +64,6 @@ export const notifyAll = async (req, res) => {
 
     res.json({ message: "Notifications sent!" });
   } catch (err) {
-    console.error("❌ Notify route error:", err);
-    res.status(500).json({ error: err.message });
+    sendServerError(res, err);
   }
 };

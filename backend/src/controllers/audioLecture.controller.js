@@ -13,6 +13,7 @@ import {
   uploadBufferToCloudinary,
   removeFiles,
 } from "../services/media.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // Keep the uploaded original next to the Opus copy, for browsers that can't play Opus.
 // Set AUDIO_KEEP_ORIGINAL=false to save Cloudinary storage once that's not needed.
@@ -136,8 +137,7 @@ export const uploadAudioLecture = async (req, res) => {
       data: lecture,
     });
   } catch (err) {
-    console.error("🔥 Cloud Upload Error:", err);
-    res.status(500).json({ message: "Server error", error: err.message });
+    sendServerError(res, err);
   } finally {
     removeFiles(audioFile?.path, ...slideFiles.map((f) => f.path));
   }
@@ -154,7 +154,6 @@ export const getAudioLectureById = async (req, res) => {
     if (req.user.role === "Student") [withStatus] = await withQuiz(req.user._id, "audio", [withStatus]);
     res.status(200).json({ message: "Successfully fetched lecture by ID", data: withStatus });
   } catch (err) {
-    console.error("🔥 Fetch by ID Error:", err);
-    res.status(500).json({ message: "Server error", error: err.message });
+    sendServerError(res, err);
   }
 };

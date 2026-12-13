@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import compression from "compression";
 import cors from "cors";
 import apiRoutes from "./routes/index.js";
+import { sendServerError } from "./services/serverError.service.js";
 
 const app = express();
 
@@ -29,5 +30,21 @@ app.use(cookieParser());
 
 app.use("/slideuploads", express.static(path.join(process.cwd(), "slideuploads")));
 app.use("/api", apiRoutes);
+
+// Errors no route answered: malformed JSON, failed uploads (multer's own errors are
+// answered in upload.middleware.js), anything thrown outside a try. Express's own handler
+// would send the stack trace (unless NODE_ENV=production).
+// (Express treats a function as an error handler only when it takes all 4 parameters.)
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  // Client errors Express marks as safe to show (e.g. "request entity too large", bad JSON)
+  const status = err.status || err.statusCode;
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({ message: err.expose ? err.message : "Bad request" });
+  }
+
+  sendServerError(res, err);
+});
 
 export default app;

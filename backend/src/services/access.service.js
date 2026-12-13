@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Course from "../models/course.model.js";
 import { lectureModel } from "./aiJobs.service.js";
+import { sendServerError } from "./serverError.service.js";
 
 // S1 — who may read a course's content (docs/design-learning-loop.md).
 //   Student → the course is in their department
@@ -69,7 +70,7 @@ export const requireCourseAccess = async (req, res, next) => {
     req.course = course;
     next();
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -84,6 +85,6 @@ export const requireLectureAccess = (lectureType) => async (req, res, next) => {
     req.course = course;
     next();
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
