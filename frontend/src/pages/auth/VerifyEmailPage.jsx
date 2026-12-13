@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { verifyEmail as verifyEmailRequest } from "../../api/auth.api";
@@ -9,12 +9,13 @@ import { Check, X, Loader2, Shield, Mail } from "lucide-react";
 // --- Helper Components for Light Theme Layout ---
 
 // A consistent card for all statuses
+// iconColor: full static class names (text, bg and ring), so Tailwind can find them
 const ProfessionalStatusCard = ({ icon: Icon, iconColor, title, message, actionButton }) => (
   <div className="w-full max-w-lg bg-white border border-gray-200 rounded-xl shadow-2xl p-10 md:p-12 text-center transition-all duration-300">
     
     {/* Icon Container with a colored ring and background for focus */}
     <div className="flex justify-center items-center mb-6">
-      <div className={`p-4 rounded-full ${iconColor} bg-opacity-10 ring-2 ${iconColor.replace('text', 'ring')}-500/20`}>
+      <div className={`p-4 rounded-full ring-2 ${iconColor}`}>
         <Icon className="w-8 h-8" />
       </div>
     </div>
@@ -30,7 +31,7 @@ const ProfessionalStatusCard = ({ icon: Icon, iconColor, title, message, actionB
 const PrimaryButton = ({ onClick, children }) => (
   <button
     onClick={onClick}
-    className="w-full sm:w-auto px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50"
+    className="w-full sm:w-auto px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition-colors duration-300 focus:outline-none focus:ring-4 focus:ring-blue-500/50"
   >
     {children}
   </button>
@@ -46,8 +47,14 @@ const VerifyEmailPage = () => {
   const [message, setMessage] = useState("");
   const [errorCode, setErrorCode] = useState(null);
   const [pendingApproval, setPendingApproval] = useState(false);
+  // Send the link once: a second request (React StrictMode runs effects twice in dev)
+  // answers "already verified" and would hide the result of the first.
+  const requestedToken = useRef(null);
 
   useEffect(() => {
+    if (requestedToken.current === token) return;
+    requestedToken.current = token;
+
     const verifyEmail = async () => {
       try {
         const res = await verifyEmailRequest(token);
@@ -88,7 +95,7 @@ const VerifyEmailPage = () => {
       content = (
         <ProfessionalStatusCard
           icon={Loader2}
-          iconColor="text-blue-600"
+          iconColor="text-blue-600 bg-blue-600/10 ring-blue-500/20"
           title="Verifying Account"
           message="Please wait while we process your secure verification request. This may take a moment..."
           actionButton={<Loader2 className="w-6 h-6 animate-spin mx-auto text-blue-500/50" />}
@@ -100,7 +107,7 @@ const VerifyEmailPage = () => {
       content = (
         <ProfessionalStatusCard
           icon={Check}
-          iconColor="text-green-600"
+          iconColor="text-green-600 bg-green-600/10 ring-green-500/20"
           title="Verification Successful"
           message={
             pendingApproval
@@ -120,7 +127,7 @@ const VerifyEmailPage = () => {
       content = (
         <ProfessionalStatusCard
           icon={Shield}
-          iconColor="text-yellow-600"
+          iconColor="text-yellow-600 bg-yellow-600/10 ring-yellow-500/20"
           title="Account Already Active"
           message="This account is already verified. You may proceed directly to the login page."
           actionButton={
@@ -136,7 +143,7 @@ const VerifyEmailPage = () => {
       content = (
         <ProfessionalStatusCard
           icon={X}
-          iconColor="text-red-600"
+          iconColor="text-red-600 bg-red-600/10 ring-red-500/20"
           title="Verification Failed"
           message={errorMessage}
           actionButton={

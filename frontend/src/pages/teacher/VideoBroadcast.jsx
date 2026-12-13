@@ -9,6 +9,7 @@ import {
   useParticipants,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
+import { VideoOff } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import * as liveClassApi from "../../api/liveClass.api";
 import { notifyLiveClassStarted } from "../../api/notification.api";
@@ -75,6 +76,7 @@ const VideoBroadcast = () => {
     roomName: "",
     class: "",
   });
+  const [startError, setStartError] = useState("");
 
   useEffect(() => {
     if (!token) return; // wait until token is ready
@@ -90,16 +92,21 @@ const VideoBroadcast = () => {
           class: res.data.class,
         });
 
-        // ✅ call notifications AFTER class is started
       } catch (error) {
-        console.error("Error fetching class details:", error);
+        console.error("Error starting class:", error);
+        // 4xx messages are meant for people ("Class not found"); 5xx ones are internal
+        const status = error.response?.status;
+        const serverMessage = status >= 400 && status < 500 ? error.response?.data?.message : "";
+        setStartError(serverMessage || "The class could not be started. Please try again.");
       }
     };
 
     fetchData();
   }, [id, token]);
 
+  // Tell students only once the class has really started
   useEffect(() => {
+    if (!details.token) return;
     async function pushNotification() {
       try {
         const res = await notifyLiveClassStarted();
@@ -120,6 +127,26 @@ const VideoBroadcast = () => {
     } catch (error) {
       console.error("Error fetching class details:", error);
     }
+  }
+
+  if (startError) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-pink-100 px-6">
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <VideoOff size={32} className="text-red-500" />
+          </div>
+          <p className="text-gray-800 text-lg font-medium">Unable to start the live class</p>
+          <p className="text-gray-600 mt-2">{startError}</p>
+          <button
+            onClick={() => navigate("/teacher/live")}
+            className="mt-6 px-6 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 cursor-pointer"
+          >
+            Back to live classes
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

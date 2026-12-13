@@ -63,7 +63,7 @@ const ControlButtons = ({ onEndClass }) => {
 
   return (
     <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50">
-      <div className="bg-white rounded-2xl shadow-2xl px-6 py-4 flex items-center gap-4 backdrop-blur-lg bg-opacity-95">
+      <div className="bg-white/95 rounded-2xl shadow-2xl px-6 py-4 flex items-center gap-4 backdrop-blur-lg">
         {/* Participant Count */}
         <div className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-xl">
           <Users size={18} className="text-gray-600" />

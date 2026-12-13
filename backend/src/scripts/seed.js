@@ -136,6 +136,10 @@ const seedData = async () => {
       description: "Learn how to build modern web apps using MongoDB, Express, React, and Node.",
     });
 
+    // The department lists its courses (the admin's department page counts this list)
+    csDept.courses = [course1._id, course2._id];
+    await csDept.save();
+
     // ----- LECTURES -----
     const lecture1 = await Lecture.create({
       title: "Linear Regression Basics",
