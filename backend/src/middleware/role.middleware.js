@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { sendServerError } from "../services/serverError.service.js";
 
 // Use after protectRoute. Allows the request only if req.user has one of the given roles.
 export const requireRole =
@@ -27,6 +28,6 @@ export const requireOwner = (Model) => async (req, res, next) => {
     }
     next();
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    sendServerError(res, error);
   }
 };

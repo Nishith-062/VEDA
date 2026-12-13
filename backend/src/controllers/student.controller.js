@@ -7,6 +7,7 @@ import { PUBLISHED } from "../services/access.service.js";
 import { withProgress, courseProgress, syncProgress, MAX_SYNC_ITEMS } from "../services/progress.service.js";
 import { withQuiz } from "../services/quiz.service.js";
 import { syncAttempts, MAX_SYNC_ATTEMPTS } from "../services/quizAttempt.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // ✅ Get all courses in student's department
 export const getStudentCourses = async (req, res) => {
@@ -34,7 +35,7 @@ export const getStudentCourses = async (req, res) => {
       courses: courses.map((c) => ({ ...c, progress: progress[String(c._id)] })),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -58,7 +59,7 @@ export const getLecturesByCourse = async (req, res) => {
       lectures: await withQuiz(req.user._id, "video", await withProgress(req.user._id, "video", await withAiStatus("video", lectures))),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -84,7 +85,7 @@ export const getAudioCourses = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -103,7 +104,6 @@ export const sync = async (req, res) => {
     const { progress, rejected } = await syncProgress(req.user, items);
     res.status(200).json({ progress, rejected, attempts: await syncAttempts(req.user, attempts) });
   } catch (error) {
-    console.error("Error in sync:", error);
-    res.status(500).json({ message: error.message });
+    sendServerError(res, error);
   }
 };

@@ -1,5 +1,6 @@
 import User from "../models/user.model.js";
 import { verifyToken } from "../services/token.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // Requires a valid session (cookie or "Authorization: Bearer <token>") and sets req.user.
 export const protectRoute = async (req, res, next) => {
@@ -33,7 +34,6 @@ export const protectRoute = async (req, res, next) => {
     req.user = user;
     next();
   } catch (error) {
-    console.log("Error in protectRoute middleware:", error.message);
-    res.status(500).json({ message: "Internal server error" });
+    sendServerError(res, error);
   }
 };

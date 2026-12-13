@@ -9,6 +9,7 @@ import QuizAttempt from "../models/quizAttempt.model.js";
 import { hashPassword, validatePassword } from "../services/password.service.js";
 import { createOneTimeToken, INVITE_TTL } from "../services/oneTimeToken.service.js";
 import { sendInviteEmail } from "../services/email.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // Every admin action is limited to the admin's own college. Anything outside it
 // answers 404, so admins can't even learn that it exists.
@@ -48,7 +49,7 @@ export const getDepartments = async (req, res) => {
 
     res.status(200).json({ success: true, departments });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -66,7 +67,7 @@ export const getDepartmentDetails = async (req, res) => {
 
     res.status(200).json(department);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -90,7 +91,7 @@ export const createDepartment = async (req, res) => {
 
     res.status(201).json({ message: "Department created", department });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -128,7 +129,7 @@ const createMember = (role, listField) => async (req, res) => {
 
     res.status(201).json({ message: `${role} created`, [role.toLowerCase()]: member });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -147,8 +148,7 @@ const deleteMember = (role, listField) => async (req, res) => {
 
     res.status(200).json({ message: `${role} removed` });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -180,7 +180,7 @@ export const createCourse = async (req, res) => {
 
     res.status(201).json({ message: "Course created", course });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -208,7 +208,7 @@ export const getPendingTeachers = async (req, res) => {
       teachers: teachers.map((t) => ({ ...t, course_name: courseByTeacher.get(String(t._id)) || null })),
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -229,7 +229,7 @@ export const approveTeacher = async (req, res) => {
 
     res.status(200).json({ message: "Teacher approved" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -245,7 +245,7 @@ export const rejectTeacher = async (req, res) => {
 
     res.status(200).json({ message: "Teacher request rejected" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -293,6 +293,6 @@ export const inviteAdmin = async (req, res) => {
 
     res.status(201).json({ message: `Invite sent to ${email}` });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

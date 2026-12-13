@@ -11,6 +11,7 @@ import {
   RESET_TTL,
 } from "../services/oneTimeToken.service.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../services/email.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 const SIGNUP_ROLES = ["Student", "Teacher"]; // Admins are created by script or invited by an admin
 
@@ -108,8 +109,7 @@ export const signup = async (req, res) => {
 
     res.status(201).json({ message: SIGNUP_SUCCESS, pendingApproval: role === "Teacher" });
   } catch (error) {
-    console.error("Error in signup:", error);
-    res.status(500).json({ message: "Internal Server Error" });
+    sendServerError(res, error);
   }
 };
 
@@ -146,8 +146,7 @@ export const login = async (req, res) => {
     const token = generateToken(user._id, res);
     res.status(200).json({ user, token });
   } catch (error) {
-    console.log("Error in login controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    sendServerError(res, error);
   }
 };
 
@@ -162,8 +161,7 @@ export const logout = (req, res) => {
     });
     res.status(200).json({ message: "Logged out Successfully" });
   } catch (error) {
-    console.log("Error in logout controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    sendServerError(res, error);
   }
 };
 
@@ -171,8 +169,7 @@ export const checkAuth = (req, res) => {
   try {
     res.status(200).json({ user: req.user, token: req.cookies.jwt });
   } catch (error) {
-    console.log("Error in checkAuth controller", error.message);
-    res.status(500).json({ message: "Internal Server Error" });
+    sendServerError(res, error);
   }
 };
 
@@ -209,8 +206,7 @@ export const verifyEmail = async (req, res) => {
       pendingApproval: user.approvalStatus === "pending",
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error" });
+    sendServerError(res, error);
   }
 };
 
@@ -231,8 +227,7 @@ export const resendVerification = async (req, res) => {
     // Same answer whether or not the account exists
     res.status(200).json({ message: RESEND_RESPONSE });
   } catch (error) {
-    console.error("Error in resendVerification:", error);
-    res.status(500).json({ message: "Server error" });
+    sendServerError(res, error);
   }
 };
 
@@ -258,8 +253,7 @@ export const forgotPassword = async (req, res) => {
     }
     res.status(200).json({ message: FORGOT_RESPONSE });
   } catch (error) {
-    console.error("Error in forgotPassword:", error);
-    res.status(500).json({ message: "Server error" });
+    sendServerError(res, error);
   }
 };
 
@@ -289,8 +283,7 @@ export const resetPassword = async (req, res) => {
 
     res.status(200).json({ message: "Your password has been set. You can now log in." });
   } catch (error) {
-    console.error("Error in resetPassword:", error);
-    res.status(500).json({ message: "Server error" });
+    sendServerError(res, error);
   }
 };
 
@@ -315,7 +308,6 @@ export const changePassword = async (req, res) => {
     const token = generateToken(user._id, res);
     res.status(200).json({ message: "Password changed.", token });
   } catch (error) {
-    console.error("Error in changePassword:", error);
-    res.status(500).json({ message: "Server error" });
+    sendServerError(res, error);
   }
 };

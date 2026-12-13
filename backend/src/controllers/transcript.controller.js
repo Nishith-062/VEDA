@@ -5,6 +5,7 @@ import Lecture from "../models/videoLecture.model.js";
 import { toVtt, withAiStatus } from "../services/transcript.service.js";
 import { withQuizStatus } from "../services/quiz.service.js";
 import { lectureModel, retryLectureJobs } from "../services/aiJobs.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 const LECTURE_TYPES = ["audio", "video"];
 const validLecture = (req) =>
@@ -35,7 +36,7 @@ export const getTranscript = async (req, res) => {
       segments: transcript.segments,
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -51,7 +52,7 @@ export const retryAi = async (req, res) => {
     await retryLectureJobs(req.params.lectureType, lecture._id);
     res.status(200).json({ message: "Queued again" });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -77,6 +78,6 @@ export const getTeacherLectures = async (req, res) => {
 
     res.status(200).json({ lectures });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };

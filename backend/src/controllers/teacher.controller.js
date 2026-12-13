@@ -3,6 +3,7 @@ import Course from "../models/course.model.js";
 import { findCourse, LECTURE_TYPES } from "../services/access.service.js";
 import { lectureModel } from "../services/aiJobs.service.js";
 import { cached, courseInsights, lectureInsights } from "../services/insights.service.js";
+import { sendServerError } from "../services/serverError.service.js";
 
 // GET /api/teacher/courses — the logged-in teacher's courses (for course pickers).
 export const getMyCourses = async (req, res) => {
@@ -13,7 +14,7 @@ export const getMyCourses = async (req, res) => {
       .lean();
     res.status(200).json({ courses });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -32,7 +33,7 @@ export const getCourseInsights = async (req, res) => {
     res.set("Cache-Control", "private, no-cache");
     res.status(200).json({ course: { _id: course._id, course_name: course.course_name }, ...data });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
 
@@ -54,6 +55,6 @@ export const getLectureInsights = async (req, res) => {
     res.set("Cache-Control", "private, no-cache");
     res.status(200).json(data);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    sendServerError(res, err);
   }
 };
