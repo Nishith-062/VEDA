@@ -19,7 +19,7 @@ export default function QuizPage() {
   const userId = useAuthStore((s) => s.authUser?._id);
 
   const [quiz, setQuiz] = useState(null);
-  const [status, setStatus] = useState("loading"); // loading | ready | missing
+  const [status, setStatus] = useState("loading"); // loading | ready | missing | noAccess
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [finished, setFinished] = useState(null); // { score, total, attemptId, sent }
@@ -31,6 +31,7 @@ export default function QuizPage() {
     (async () => {
       const stored = await getStoredQuiz(lectureType, id).catch(() => null);
       let current = stored;
+      let refused = false;
       if (navigator.onLine) {
         try {
           // Unversioned: always the current version (a teacher may have published a new one)
@@ -39,6 +40,10 @@ export default function QuizPage() {
           saveQuizOffline(current).catch(() => {}); // opened once online = available offline
         } catch (err) {
           if (err?.response?.status === 404) current = null; // hidden or removed by the teacher
+          if (err?.response?.status === 403) {
+            current = null; // not one of this student's courses
+            refused = true;
+          }
         }
       }
       // Attempts not sent yet count towards the best score too
@@ -46,6 +51,7 @@ export default function QuizPage() {
         (a) => a.userId === userId && a.lectureType === lectureType && a.lectureId === id
       );
       if (cancelled) return;
+      if (refused) return setStatus("noAccess");
       if (!current?.questions?.length) return setStatus("missing");
       setQuiz(current);
       setBest(waiting.reduce((b, a) => betterResult(b, a), betterResult(current.best, state?.best)));
@@ -144,11 +150,13 @@ export default function QuizPage() {
     );
   }
 
-  if (status === "missing") {
+  if (status === "missing" || status === "noAccess") {
     return (
       <div className="max-w-2xl mx-auto p-4 sm:p-6">
         {header}
-        <p className="bg-white border rounded-xl p-6 text-center text-gray-600">{t("quizNotAvailable")}</p>
+        <p className="bg-white border rounded-xl p-6 text-center text-gray-600">
+          {t(status === "noAccess" ? "lectureNoAccess" : "quizNotAvailable")}
+        </p>
       </div>
     );
   }

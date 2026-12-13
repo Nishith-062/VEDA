@@ -138,7 +138,7 @@ export default function StudentDashboard() {
         <section>
           <h2 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
             <VideoIcon className="w-5 h-5 text-indigo-600" />
-            Your Courses
+            {t("yourCourses")}
           </h2>
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {loading ? (
@@ -156,8 +156,19 @@ export default function StudentDashboard() {
                 />
                 </div>
               ))
+            ) : !isOnline ? (
+              // Courses come from the server; offline, point to what was downloaded instead
+              <div className="col-span-full bg-white border rounded-xl p-6 text-center text-gray-600">
+                <p>{t("offlineCoursesNotice")}</p>
+                <button
+                  onClick={() => navigate("/offline-downloads")}
+                  className="mt-4 px-5 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 cursor-pointer"
+                >
+                  {t("offlineLibrary")}
+                </button>
+              </div>
             ) : (
-              <div>No courses available</div>
+              <div className="col-span-full text-gray-600">{t("noCoursesAvailable")}</div>
             )}
           </div>
         </section>

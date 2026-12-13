@@ -104,19 +104,28 @@ const seedData = async () => {
       college_id: college._id,
     });
 
+    // ----- GUEST ACCOUNTS -----
+    // The login page's "guest" buttons sign in with these. Keep them in step with
+    // loginAsGuest in frontend/src/pages/auth/LoginPage.jsx.
+    const guestUser = async (role, email, fullName, password) =>
+      User.create({ role, email, fullName, password: await hashPassword(password), isVerified: true, college_id: college._id });
+    const guestAdmin = await guestUser("Admin", "veda@gmail.com", "Guest Admin", "admin@123");
+    const guestTeacher = await guestUser("Teacher", "ukchoudhury@gmail.com", "Guest Teacher", "123456");
+    const guestStudent = await guestUser("Student", "stu@gmail.com", "Guest Student", "123456");
+
     // ----- DEPARTMENT -----
     const csDept = await Department.create({
       name: "Computer Science and Engineering",
       description: "Focuses on AI, ML, and Full Stack Development.",
       college_id: college._id,
-      faculty: [teacher1._id, teacher2._id],
-      students: [student1._id, student2._id],
+      faculty: [teacher1._id, teacher2._id, guestTeacher._id],
+      students: [student1._id, student2._id, guestStudent._id],
     });
 
     // Update users with department_id
     await Promise.all([
-      User.updateMany({ _id: { $in: [teacher1._id, teacher2._id] } }, { department_id: csDept._id, department_name: csDept.name }),
-      User.updateMany({ _id: { $in: [student1._id, student2._id] } }, { department_id: csDept._id, department_name: csDept.name }),
+      User.updateMany({ _id: { $in: [teacher1._id, teacher2._id, guestTeacher._id] } }, { department_id: csDept._id, department_name: csDept.name }),
+      User.updateMany({ _id: { $in: [student1._id, student2._id, guestStudent._id] } }, { department_id: csDept._id, department_name: csDept.name }),
     ]);
 
     // ----- COURSES -----
@@ -136,8 +145,17 @@ const seedData = async () => {
       description: "Learn how to build modern web apps using MongoDB, Express, React, and Node.",
     });
 
+    // Gives the guest teacher a course of their own to manage
+    const guestCourse = await Course.create({
+      faculty_id: guestTeacher._id,
+      college_id: college._id,
+      department_id: csDept._id,
+      course_name: "Data Structures and Algorithms",
+      description: "Arrays, linked lists, trees, graphs and the algorithms that use them.",
+    });
+
     // The department lists its courses (the admin's department page counts this list)
-    csDept.courses = [course1._id, course2._id];
+    csDept.courses = [course1._id, course2._id, guestCourse._id];
     await csDept.save();
 
     // ----- LECTURES -----
@@ -207,8 +225,8 @@ const seedData = async () => {
     ]);
 
     // ----- UPDATE COLLEGE -----
-    college.managers = [admin._id];
-    college.teachers = [teacher1._id, teacher2._id];
+    college.managers = [admin._id, guestAdmin._id];
+    college.teachers = [teacher1._id, teacher2._id, guestTeacher._id];
     college.departments = [csDept._id];
     await college.save();
 

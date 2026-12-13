@@ -13,6 +13,7 @@ import ResumeBanner from "../../components/student/ResumeBanner";
 import ModeSwitch from "../../components/student/ModeSwitch";
 import ReadingView from "../../components/student/ReadingView";
 import { buildReadingBlocks } from "../../lib/reading";
+import { isAccessError } from "../../lib/errors";
 
 // V1 — video lectures play inside VEDA (docs/design-learning-loop.md), so progress, notes,
 // the transcript and captions work for videos too. A downloaded copy is used when there is
@@ -34,6 +35,7 @@ export default function VideoLecturePage() {
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("play"); // L2: "play" (watch) or "read"
   const [storedQuiz, setStoredQuiz] = useState(null); // A5: the quiz saved with the download
+  const [noAccess, setNoAccess] = useState(false); // the server refused it: not the student's course
 
   useEffect(() => {
     getStoredQuiz("video", id).then((q) => setStoredQuiz(q || null)).catch(() => {});
@@ -49,12 +51,17 @@ export default function VideoLecturePage() {
       setLoading(true);
       const local = await getVideoById(id).catch(() => null);
       let online = null;
+      let refused = false;
       if (navigator.onLine) {
         online = await getVideoLecture(id)
           .then((res) => res.data.data)
-          .catch(() => null);
+          .catch((err) => {
+            refused = isAccessError(err);
+            return null;
+          });
       }
       if (cancelled) return;
+      setNoAccess(refused && !local);
 
       const blob = toBlob(local?.blob);
       if (blob) {
@@ -138,7 +145,7 @@ export default function VideoLecturePage() {
   if (!lecture || (!src && !canRead)) {
     return (
       <div className="flex flex-col gap-4 justify-center items-center h-screen bg-gray-100 text-gray-600 px-6 text-center">
-        <p>{t("videoNotAvailable")}</p>
+        <p>{t(noAccess ? "lectureNoAccess" : "videoNotAvailable")}</p>
         <button onClick={() => navigate(-1)} className="px-4 py-2 rounded-lg bg-blue-600 text-white">
           {t("goBack")}
         </button>

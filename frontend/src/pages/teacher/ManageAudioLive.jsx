@@ -4,9 +4,12 @@ import { useAuthStore } from "../../store/useAuthStore";
 import * as audioLiveApi from "../../api/audioLiveClass.api";
 import useCoursePicker from "../../hooks/useCoursePicker";
 import CourseSelect from "../../components/teacher/CourseSelect";
+import { useTranslation } from "react-i18next";
+import { errorText } from "../../lib/errors";
 
 function ManageAudioLive() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const authUser = useAuthStore((state) => state.authUser);
 
   const titleRef = useRef();
@@ -55,7 +58,7 @@ function ManageAudioLive() {
       // Refresh classes
       fetchClasses();
     } catch (e) {
-      alert("Error in Scheduling the class: " + (e.response?.data?.message || e.message));
+      alert("Error in Scheduling the class: " + errorText(e, t));
     } finally {
       setloading(false);
     }

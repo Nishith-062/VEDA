@@ -10,6 +10,8 @@ import {
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { VideoOff } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { errorText } from "../../lib/errors";
 import { useNavigate, useParams } from "react-router-dom";
 import * as liveClassApi from "../../api/liveClass.api";
 import { notifyLiveClassStarted } from "../../api/notification.api";
@@ -68,6 +70,7 @@ const VideoBroadcast = () => {
   // console.log(authUser._id);
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   // console.log(token);
   const [details, setDetails] = useState({
@@ -76,7 +79,7 @@ const VideoBroadcast = () => {
     roomName: "",
     class: "",
   });
-  const [startError, setStartError] = useState("");
+  const [startError, setStartError] = useState(null); // the failed request, if starting failed
 
   useEffect(() => {
     if (!token) return; // wait until token is ready
@@ -94,10 +97,7 @@ const VideoBroadcast = () => {
 
       } catch (error) {
         console.error("Error starting class:", error);
-        // 4xx messages are meant for people ("Class not found"); 5xx ones are internal
-        const status = error.response?.status;
-        const serverMessage = status >= 400 && status < 500 ? error.response?.data?.message : "";
-        setStartError(serverMessage || "The class could not be started. Please try again.");
+        setStartError(error);
       }
     };
 
@@ -136,13 +136,13 @@ const VideoBroadcast = () => {
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <VideoOff size={32} className="text-red-500" />
           </div>
-          <p className="text-gray-800 text-lg font-medium">Unable to start the live class</p>
-          <p className="text-gray-600 mt-2">{startError}</p>
+          <p className="text-gray-800 text-lg font-medium">{t("liveStartFailed")}</p>
+          <p className="text-gray-600 mt-2">{errorText(startError, t)}</p>
           <button
             onClick={() => navigate("/teacher/live")}
             className="mt-6 px-6 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 cursor-pointer"
           >
-            Back to live classes
+            {t("backToLiveClasses")}
           </button>
         </div>
       </div>

@@ -13,6 +13,7 @@ import useLectureProgress from "../../hooks/useLectureProgress";
 import ModeSwitch from "../../components/student/ModeSwitch";
 import ReadingView from "../../components/student/ReadingView";
 import { buildReadingBlocks } from "../../lib/reading";
+import { isAccessError } from "../../lib/errors";
 import {
   ChevronLeft,
   Loader2,
@@ -57,6 +58,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
   // L2 — "play" (listen with slides) or "read" (slides + notes + what was said, no audio)
   const [mode, setMode] = useState("play");
   const [storedQuiz, setStoredQuiz] = useState(null); // A5: the quiz saved with the download
+  const [noAccess, setNoAccess] = useState(false); // the server refused it: not the student's course
   const audioRef = useRef(null);
   const slideContainerRef = useRef(null);
 
@@ -144,6 +146,7 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
           }
         } catch (err) {
           console.error("❌ Error fetching lecture:", err);
+          setNoAccess(isAccessError(err));
         } finally {
           setLoading(false);
         }
@@ -229,8 +232,11 @@ export default function AudioLecturePlayer({ lecture: propLecture }) {
 
   if (!lecture)
     return (
-      <div className="flex justify-center items-center h-screen bg-gray-100 text-gray-600">
-        Lecture not found (offline + online fetch failed).
+      <div className="flex flex-col gap-4 justify-center items-center h-screen bg-gray-100 text-gray-600 px-6 text-center">
+        <p>{t(noAccess ? "lectureNoAccess" : "lectureNotAvailable")}</p>
+        <button onClick={() => navigate(-1)} className="px-4 py-2 rounded-lg bg-blue-600 text-white">
+          {t("goBack")}
+        </button>
       </div>
     );
 

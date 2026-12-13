@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { FileQuestionMark } from "lucide-react";
 import useCoursePicker from "../../hooks/useCoursePicker";
 import CourseSelect from "../../components/teacher/CourseSelect";
+import { errorText } from "../../lib/errors";
 
 export default function ManageLiveClasses() {
   const navigate = useNavigate();
@@ -76,9 +77,7 @@ export default function ManageLiveClasses() {
         "Error scheduling class:",
         err.response?.data || err.message
       );
-      toast.error(
-        "Error scheduling class: " + (err.response?.data?.error || err.message)
-      );
+      toast.error("Error scheduling class: " + errorText(err, t));
     } finally {
       setLoading(false);
     }
