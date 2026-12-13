@@ -208,21 +208,9 @@ const seedData = async () => {
       status: "scheduled",
     });
 
-    // ----- NOTIFICATIONS -----
-    await Notifications.create([
-      {
-        userId: student1._id,
-        role: "Student",
-        endpoint: "endpoint1",
-        keys: { p256dh: "key1", auth: "auth1" },
-      },
-      {
-        userId: teacher1._id,
-        role: "Teacher",
-        endpoint: "endpoint2",
-        keys: { p256dh: "key2", auth: "auth2" },
-      },
-    ]);
+    // No push subscriptions: only a browser can create a real one (with its own endpoint and
+    // keys), and made-up ones make every notification fail. Students subscribe from their
+    // dashboard once they allow notifications.
 
     // ----- UPDATE COLLEGE -----
     college.managers = [admin._id, guestAdmin._id];
